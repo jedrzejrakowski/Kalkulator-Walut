@@ -1,6 +1,7 @@
 import { poPolsku, type DataIso } from '../domain/dates';
 import { formatAmount, formatKurs, formatPln } from '../domain/money';
 import type { Kurs, Przeliczenie } from '../domain/types';
+import { PrzyciskKopiuj } from './PrzyciskKopiuj';
 
 /**
  * Kurs krzyżowy podajemy w cyfrach znaczących, nie w miejscach po przecinku.
@@ -47,9 +48,16 @@ export function ResultPanel({ wynik, nieaktualny = false }: Props) {
             ? `${formatAmount(wynik.wynikDocelowy!, kursDocelowy.kod)} ${kursDocelowy.kod}`
             : formatPln(wynik.wynikPln)}
         </span>
+        {przezZlotego ? (
+          <span className="big-result__ksiegi">{formatPln(wynik.wynikPln)} do ksiąg</span>
+        ) : null}
         <span className="big-result__label">
           za {formatAmount(wynik.kwota, kurs.kod)} {kurs.kod}
         </span>
+      </div>
+
+      <div className="wynik-akcje">
+        <PrzyciskKopiuj przeliczenie={wynik} className="przycisk-drugi" disabled={nieaktualny} />
       </div>
 
       <table className="figures">
