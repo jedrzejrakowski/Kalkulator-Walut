@@ -20,6 +20,19 @@ function ostrzezenia(zrodlo: Kurs, cel: Kurs | null): string[] {
   return [...dom.querySelectorAll('.warning')].map((p) => p.textContent!);
 }
 
+describe('jak to zaksięgować', () => {
+  it('przy różnicach kursowych odróżnia wymianę waluty od pozostałych przypadków', () => {
+    const dom = document.createElement('div');
+    dom.innerHTML = renderToStaticMarkup(<ResultPanel wynik={zloz(100, '2026-11-18', eur)} />);
+    const wskazowki = [...dom.querySelectorAll('ul.notes li')].map((li) => li.textContent);
+    expect(wskazowki.at(-1)).toBe(
+      'Różnice kursowe rozliczysz przy zapłacie: przy wymianie waluty według kursu faktycznie zastosowanego ' +
+        'przez bank, w pozostałych przypadkach według kursu średniego NBP z ostatniego dnia roboczego ' +
+        'poprzedzającego dzień zapłaty.',
+    );
+  });
+});
+
 describe('ostrzeżenie o starszej tabeli', () => {
   it('wskazuje walutę docelową, gdy tylko jej tabela jest starsza', () => {
     const [uwaga, ...reszta] = ostrzezenia(eur, vnd);

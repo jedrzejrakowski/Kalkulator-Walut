@@ -563,7 +563,8 @@ table.figures .row-note {
 }
 
 ul.notes {
-  margin: 0;
+  /* W kolumnach margines „Podstawy prawnej" się zeruje i lista stykała się z jej linią. */
+  margin: 0 0 18px;
   padding-left: 18px;
   display: grid;
   gap: 8px;

@@ -136,8 +136,9 @@ export function ResultPanel({ wynik }: { wynik: Przeliczenie }) {
           </li>
         ) : null}
         <li>
-          Różnice kursowe rozliczysz przy zapłacie, według kursu z dnia poprzedzającego tamto
-          zdarzenie.
+          Różnice kursowe rozliczysz przy zapłacie: przy wymianie waluty według kursu faktycznie
+          zastosowanego przez bank, w pozostałych przypadkach według kursu średniego NBP z ostatniego
+          dnia roboczego poprzedzającego dzień zapłaty.
         </li>
       </ul>
 
