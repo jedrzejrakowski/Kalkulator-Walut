@@ -94,6 +94,12 @@ wymienia podpowiedź pod datą.
 Gdy kurs pochodzi z dnia wcześniejszego niż wymagany, aplikacja mówi o tym wprost, osobno dla
 każdej waluty — zwykle przez tygodniową tabelę B.
 
+## Nieaktualny wynik
+
+Po zmianie kwoty, waluty, waluty docelowej albo daty poprzedni wynik zostaje na ekranie wyszarzony,
+z uwagą „Dane się zmieniły, przelicz ponownie”. Porównywane są wartości, a nie zapis: 10 i 10,00 to
+ta sama kwota. Powrót do poprzednich danych przywraca zwykły wygląd.
+
 ## Zapis kwoty
 
 Kwota może mieć najwyżej dwa miejsca po przecinku, a w walutach dzielonych na tysięczne — BHD, IQD,

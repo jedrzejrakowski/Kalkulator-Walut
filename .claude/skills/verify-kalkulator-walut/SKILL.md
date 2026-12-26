@@ -1,6 +1,6 @@
 ---
 name: verify-kalkulator-walut
-description: Sprawdza Kalkulator walut NBP w prawdziwej przeglądarce na lokalnym serwerze - przeliczenie, zaokrąglenia do grosza, waluty z trzema miejscami po przecinku, kurs NBP po weekendzie i święcie, historię, panel wyniku. Użyj po każdej zmianie w src/ (zwłaszcza convert, grosze, dates, kalendarz, nbp, money, ResultPanel, fields), przed otwarciem PR i gdy trzeba dowieść, że kalkulator liczy poprawnie.
+description: Sprawdza Kalkulator walut NBP w prawdziwej przeglądarce na lokalnym serwerze - przeliczenie, zaokrąglenia do grosza, waluty z trzema miejscami po przecinku, kurs NBP po weekendzie i święcie, historię, panel wyniku i jego wyszarzanie po zmianie danych. Użyj po każdej zmianie w src/ (zwłaszcza App, convert, grosze, dates, kalendarz, nbp, money, ResultPanel, fields), przed otwarciem PR i gdy trzeba dowieść, że kalkulator liczy poprawnie.
 ---
 
 # Weryfikacja Kalkulatora walut
@@ -56,6 +56,7 @@ node .claude/skills/verify-kalkulator-walut/verify.mjs drive zaokraglenia swieto
 | `weekend` | sobota, niedziela, poniedziałek → kurs z piątku | [kurs-dnia-wolnego](features/kurs-dnia-wolnego.md) |
 | `swieto` | 11 listopada, Boże Narodzenie, tabela B po święcie | [kurs-dnia-wolnego](features/kurs-dnia-wolnego.md) |
 | `trzy-miejsca` | KWD: kwota, zmiana waluty, historia, opis, wydruk, Excel | [trzy-miejsca](features/trzy-miejsca.md) |
+| `nieaktualny` | wyszarzenie wyniku po zmianie kwoty, waluty, celu i daty | [nieaktualny-wynik](features/nieaktualny-wynik.md) |
 | `panel` | wskazówka o różnicach kursowych, odstęp nad „Podstawą prawną” | [przeliczenie](features/przeliczenie.md) |
 | `historia` | zapis, brak dubli, odświeżenie, usunięcie | [historia](features/historia.md) |
 
