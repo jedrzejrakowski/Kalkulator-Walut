@@ -8,7 +8,7 @@ przeczytaj plik funkcji, której dotyczy zmiana.
 - `node .claude/skills/verify-kalkulator-walut/verify.mjs doctor` kończy się `WYNIK: OK`.
 - Każdy przebieg dostaje czystą przeglądarkę: pusta historia, język `pl-PL`, strefa `Europe/Warsaw`.
 - „Dzisiaj” w przeglądarce to 20.11.2026, więc kalendarz otwiera się na listopadzie 2026.
-- Kursy z nagrania obejmują EUR i USD od 19.10 do 19.11.2026, VND od 15.10 do 19.11.2026
+- Kursy z nagrania obejmują EUR i USD od 19.10 do 19.11.2026, VND i KWD od 15.10 do 19.11.2026
   oraz EUR od 8 do 29.12.2025.
 
 ## Driving conventions
@@ -34,8 +34,9 @@ Plik funkcji ma tytuł, jeden akapit i cztery sekcje: `Sub-features`, `How to ge
 
 - [Przeliczenie](przeliczenie.md) — kwota w walucie obcej na złote albo inną walutę.
 - [Zaokrąglenia](zaokraglenia.md) — zgodność co do grosza.
+- [Waluty z trzema miejscami](trzy-miejsca.md) — KWD i sześć innych walut, od pola kwoty po Excel.
 - [Kurs po dniu wolnym](kurs-dnia-wolnego.md) — weekend, święto, tabela B.
 - [Historia](historia.md) — zapis przeliczeń w przeglądarce.
 
-Jeszcze bez przebiegu: zestawienie PDF i Excel, wykres kursu, ustawienia wyglądu, logowanie
+Jeszcze bez przebiegu: zestawienie PDF i Excel poza zapisem kwot w KWD, wykres kursu, ustawienia wyglądu, logowanie
 i konta (serwer z `vps/`), układ na telefonie.
