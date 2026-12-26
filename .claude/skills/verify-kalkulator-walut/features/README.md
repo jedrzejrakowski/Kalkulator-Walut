@@ -1,0 +1,41 @@
+# Mapa weryfikacji Kalkulatora walut
+
+Źródło prawdy o tym, jak sprawdzać funkcje widoczne dla użytkownika. Przed przebiegiem
+przeczytaj plik funkcji, której dotyczy zmiana.
+
+## Baseline preconditions
+
+- `node .claude/skills/verify-kalkulator-walut/verify.mjs doctor` kończy się `WYNIK: OK`.
+- Każdy przebieg dostaje czystą przeglądarkę: pusta historia, język `pl-PL`, strefa `Europe/Warsaw`.
+- „Dzisiaj” w przeglądarce to 20.11.2026, więc kalendarz otwiera się na listopadzie 2026.
+- Kursy z nagrania obejmują EUR i USD od 19.10 do 19.11.2026, VND od 15.10 do 19.11.2026
+  oraz EUR od 8 do 29.12.2025.
+
+## Driving conventions
+
+- Każda zmiana danych idzie przez pola i przyciski, nie przez kod ani `localStorage`.
+- Elementów szukaj po roli i polskiej nazwie. Klasy CSS tylko tam, gdzie element nie ma roli
+  (`.big-result__value`, `.warning`, `.kalendarz__stopka`).
+- Oczekiwane kwoty są wpisane w `verify.mjs` i policzone poza aplikacją.
+- Pole daty na zrzutach może mieć zapis `11/12/2026` (miesiąc/dzień). To ustawienie systemu przeglądarki, nie błąd aplikacji.
+
+## Proof and skip reporting
+
+- Podaj przebieg, kod wyjścia i katalog dowodów.
+- Napisz, czy kursy były z nagrania, czy z `--live`.
+- Wymień każdy `ZNANY BŁĄD` z wyniku. Funkcji spoza mapy nie zgłaszaj jako sprawdzonej.
+
+## Feature entry contract
+
+Plik funkcji ma tytuł, jeden akapit i cztery sekcje: `Sub-features`, `How to get to it (user POV)`,
+`Driving it with verify.mjs`, `Gotchas`.
+
+## Features
+
+- [Przeliczenie](przeliczenie.md) — kwota w walucie obcej na złote albo inną walutę.
+- [Zaokrąglenia](zaokraglenia.md) — zgodność co do grosza.
+- [Kurs po dniu wolnym](kurs-dnia-wolnego.md) — weekend, święto, tabela B.
+- [Historia](historia.md) — zapis przeliczeń w przeglądarce.
+
+Jeszcze bez przebiegu: zestawienie PDF i Excel, wykres kursu, ustawienia wyglądu, logowanie
+i konta (serwer z `vps/`), układ na telefonie.

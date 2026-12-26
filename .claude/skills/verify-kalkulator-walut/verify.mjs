@@ -1,0 +1,381 @@
+#!/usr/bin/env node
+/**
+ * Weryfikacja kalkulatora w prawdziwej przeglądarce, na lokalnym serwerze.
+ *
+ *   node .claude/skills/verify-kalkulator-walut/verify.mjs doctor
+ *   node .claude/skills/verify-kalkulator-walut/verify.mjs drive all
+ *   node .claude/skills/verify-kalkulator-walut/verify.mjs drive swieto zaokraglenia
+ *   ... --live    kursy z prawdziwego api.nbp.pl zamiast z nagrania
+ *
+ * Oczekiwane kwoty są wpisane na stałe i policzone poza aplikacją (Decimal).
+ * Nie importuj tu niczego z src/ — test liczyłby wtedy wynik tym samym kodem.
+ */
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const TU = path.dirname(fileURLToPath(import.meta.url));
+const REPO = path.resolve(TU, '../../..');
+// „Dzisiaj" jest stałe, żeby kalendarz otwierał się zawsze na listopadzie 2026.
+const DZIS = '2026-11-20T10:00:00+01:00';
+const NAGRANIE = JSON.parse(readFileSync(path.join(TU, 'nbp-nagranie.json'), 'utf8'));
+
+const argumenty = process.argv.slice(2);
+const naZywo = argumenty.includes('--live');
+const [polecenie, ...wskazane] = argumenty.filter((a) => a !== '--live');
+
+/* ---------- NBP z nagrania ---------- */
+
+const BRAK = { status: 404, contentType: 'text/plain', body: '404 NotFound - Not Found - Brak danych' };
+const json = (dane) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(dane) });
+
+/**
+ * Odpowiedź taka jak z API NBP. Pytanie, na które nagranie nie zna odpowiedzi,
+ * kończy się wyjątkiem: ciche 404 udawałoby święto i dawało zły kurs.
+ */
+function zNagrania(adres) {
+  const { pathname } = new URL(adres);
+  const tabele = pathname.match(/\/tables\/([ab])\/$/);
+  if (tabele) {
+    const t = tabele[1].toUpperCase();
+    const ostatnie = new Map(NAGRANIE.filter((n) => n.table === t).map((n) => [n.code, n]));
+    const pozycje = [...ostatnie.values()];
+    const { no, effectiveDate } = pozycje[0].rates.at(-1);
+    const rates = pozycje.map((n) => ({ currency: n.currency, code: n.code, mid: n.rates.at(-1).mid }));
+    return json([{ table: t, no, effectiveDate, rates }]);
+  }
+  const kurs = pathname.match(/\/rates\/([ab])\/([a-z]{3})\/([\d-]{10})\/([\d-]{10})\/$/);
+  if (!kurs) throw new Error(`Nagranie nie zna adresu ${adres}`);
+  const [, tabela, kod, od, doDnia] = kurs;
+  const waluta = NAGRANIE.filter((n) => n.code === kod.toUpperCase());
+  if (waluta.length === 0) throw new Error(`Nagranie nie ma waluty ${kod.toUpperCase()}`);
+  const wTabeli = waluta.filter((n) => n.table === tabela.toUpperCase());
+  if (wTabeli.length === 0) return BRAK;
+  const n = wTabeli.find((x) => x.od <= doDnia && doDnia <= x.do);
+  const rates = n?.rates.filter((r) => r.effectiveDate >= od && r.effectiveDate <= doDnia) ?? [];
+  if (!n || (rates.length === 0 && od < n.od)) throw new Error(`Nagranie nie obejmuje ${kod} ${od}–${doDnia}`);
+  return rates.length ? json({ table: n.table, currency: n.currency, code: n.code, rates }) : BRAK;
+}
+
+/* ---------- uruchomienie ---------- */
+
+async function uruchom() {
+  let chromium;
+  try {
+    ({ chromium } = createRequire(import.meta.url)('playwright'));
+  } catch {
+    throw new Error('Brak Playwrighta: npm i --no-save playwright && npx playwright install chromium');
+  }
+  const { createServer } = await import('vite');
+  const pamiec = mkdtempSync(path.join(tmpdir(), 'kw-vite-'));
+  let serwer;
+  let przegladarka;
+  const zamknij = async () => {
+    await przegladarka?.close();
+    await serwer?.close();
+    rmSync(pamiec, { recursive: true, force: true });
+  };
+  try {
+    // Bez strictPort Vite bierze kolejny wolny port, więc przebiegi mogą iść równolegle.
+    serwer = await createServer({
+      root: REPO,
+      configFile: path.join(REPO, 'vite.config.ts'),
+      cacheDir: pamiec,
+      logLevel: 'error',
+      server: { host: '127.0.0.1', port: 5199, hmr: false },
+    });
+    await serwer.listen();
+    przegladarka = await chromium.launch();
+    return { adres: `http://127.0.0.1:${serwer.httpServer.address().port}`, przegladarka, zamknij };
+  } catch (e) {
+    await zamknij();
+    throw e;
+  }
+}
+
+/** Czysta karta: pusta historia, polska strefa, żadnego ruchu poza localhost i NBP. */
+async function nowaKarta({ adres, przegladarka }, zapis) {
+  const kontekst = await przegladarka.newContext({
+    locale: 'pl-PL', timezoneId: 'Europe/Warsaw', serviceWorkers: 'block',
+    viewport: { width: 1440, height: 1000 },
+  });
+  await kontekst.clock.install({ time: new Date(DZIS) });
+  await kontekst.route('**/*', async (trasa) => {
+    const url = trasa.request().url();
+    const { origin, hostname } = new URL(url);
+    if (origin === adres) return trasa.continue();
+    if (hostname === 'api.nbp.pl') {
+      zapis.zapytania.push(url);
+      if (naZywo) return trasa.continue();
+      try {
+        return await trasa.fulfill(zNagrania(url));
+      } catch (e) {
+        zapis.klopoty.push(e.message);
+        return trasa.abort();
+      }
+    }
+    // Kroje z Google nie wpływają na wynik; każdy inny host to błąd przebiegu.
+    if (!/^fonts\.(googleapis|gstatic)\.com$/.test(hostname)) zapis.klopoty.push(`Ruch poza localhost: ${url}`);
+    return trasa.abort();
+  });
+  const strona = await kontekst.newPage();
+  strona.on('pageerror', (e) => zapis.klopoty.push(`Wyjątek na stronie: ${e.message}`));
+  await strona.goto(adres);
+  // Gotowa dopiero z listą walut; wcześniej w tym miejscu stoi zwykłe pole tekstowe.
+  await lista(strona, 'Waluta').waitFor({ timeout: 30_000 }).catch(() => {
+    throw new Error(['Lista walut się nie wczytała.', ...zapis.klopoty].join(' '));
+  });
+  return strona;
+}
+
+/* ---------- czynności użytkownika ---------- */
+
+// Nazwa przycisku to etykieta i nazwa waluty („Przelicz na złoty polski"), łatwa
+// do pomylenia z „Przelicz na złote" — stąd zawężenie do przycisków z listą.
+const lista = (s, etykieta) =>
+  s.getByRole('button', { name: new RegExp(`^${etykieta} `) }).and(s.locator('[aria-haspopup="listbox"]'));
+
+const czysty = (s) => s.replace(/\s+/g, ' ').trim();
+const wynik = (s) => s.locator('.kol-wynik');
+const wiersz = async (s, nazwa) =>
+  czysty(await wynik(s).getByRole('row', { name: nazwa }).getByRole('cell').innerText());
+const opisWiersza = async (s, nazwa) =>
+  czysty(await wynik(s).getByRole('row', { name: nazwa }).getByRole('rowheader').innerText());
+const duzy = async (s) => czysty(await wynik(s).locator('.big-result__value').innerText());
+const ostrzezenie = async (s) => czysty((await wynik(s).locator('.warning').allInnerTexts()).join(' '));
+
+async function wybierzWalute(s, etykieta, szukanie, fraza, kod) {
+  await lista(s, etykieta).click();
+  await s.getByRole('combobox', { name: szukanie, exact: true }).fill(fraza);
+  await s.getByRole('option', { name: new RegExp(`^${kod}`) }).click();
+}
+const zrodlo = (s, fraza, kod) => wybierzWalute(s, 'Waluta', 'Szukaj waluty', fraza, kod);
+const cel = (s, fraza, kod) => wybierzWalute(s, 'Przelicz na', 'Szukaj waluty docelowej', fraza, kod);
+
+async function policz(s, { kwota, data }) {
+  if (kwota) await s.getByLabel('Kwota w walucie obcej').fill(kwota);
+  if (data) await s.getByLabel('Data zdarzenia gospodarczego').fill(data);
+  const przycisk = s.getByRole('button', { name: /^Przelicz na (złote|[A-Z]{3})$/ });
+  await przycisk.click();
+  // W trakcie liczenia przycisk nazywa się „Pobieranie kursu z NBP…"; powrót
+  // nazwy znaczy, że wynik na ekranie jest już nowy.
+  await przycisk.waitFor();
+  const blad = wynik(s).getByRole('alert');
+  if (await blad.count()) throw new Error(`Aplikacja pokazała błąd: ${czysty(await blad.innerText())}`);
+}
+
+/* ---------- przebiegi ---------- */
+
+const PRZEBIEGI = {
+  async przeliczenie(s, t) {
+    await policz(s, { kwota: '1234,56', data: '2026-11-18' });
+    await t.dowod('eur-na-zlote');
+    t.rowne('1234,56 EUR po 4,4032', await duzy(s), '5436,01 zł');
+    t.rowne('kurs', await wiersz(s, /^Kurs EUR/), '4,4032 zł');
+    t.zawiera('tabela i data', await opisWiersza(s, /^Kurs EUR/), '223/A/NBP/2026 tabela z 17.11.2026');
+    t.rowne('bez ostrzeżenia w zwykły dzień', await ostrzezenie(s), '');
+
+    await policz(s, { kwota: '1234.56' });
+    t.rowne('zapis z kropką daje to samo', await duzy(s), '5436,01 zł');
+
+    await cel(s, 'dolar', 'USD');
+    await policz(s, {});
+    await t.dowod('eur-na-usd');
+    t.rowne('EUR na USD przez złotego', await duzy(s), '1358,26 USD');
+    t.rowne('kwota do ksiąg', await wiersz(s, /^Wartość w złotych/), '5436,01 zł');
+    t.rowne('kurs USD', await wiersz(s, /^Kurs USD/), '4,0022 zł');
+
+    await cel(s, 'zloty', 'PLN');
+    await zrodlo(s, 'dong', 'VND');
+    await policz(s, { kwota: '2500000' });
+    await t.dowod('vnd-tabela-b');
+    t.rowne('VND z tabeli B', await duzy(s), '381,20 zł');
+    t.rowne('kurs VND z pełną dokładnością', await wiersz(s, /^Kurs VND/), '0,00015248 zł');
+
+    // Tylko VND ma starszą tabelę (z 10.11); kurs EUR jest z wymaganego 17.11.
+    await zrodlo(s, 'EUR', 'EUR');
+    await cel(s, 'VND', 'VND');
+    await policz(s, { kwota: '100' });
+    await t.dowod('eur-na-vnd-dwie-tabele');
+    t.rowne('EUR na VND', await duzy(s), '2 887 722,98 VND');
+    const uwaga = await ostrzezenie(s);
+    t.znanyBlad('ostrzeżenie wskazuje starszą tabelę VND', uwaga.includes('10.11.2026'), uwaga);
+  },
+
+  async zaokraglenia(s, t) {
+    // 62 × 4,3925 = 272,335 równo; na liczbach zmiennoprzecinkowych wychodzi 272,33.
+    await policz(s, { kwota: '62', data: '2026-11-09' });
+    await t.dowod('polowka-272-335');
+    t.rowne('62 EUR × 4,3925 = 272,335', await duzy(s), '272,34 zł');
+    // 990 × 4,3895 = 4345,605 równo; zmiennoprzecinkowo 4345,60.
+    await policz(s, { kwota: '990', data: '2026-11-12' });
+    await t.dowod('polowka-4345-605');
+    t.rowne('990 EUR × 4,3895 = 4345,605', await duzy(s), '4345,61 zł');
+    // 1,05 × 4,4032 = 4,62336: 4,62 / 4,0022 = 1,15; bez zaokrąglenia po drodze byłoby 1,16.
+    await cel(s, 'USD', 'USD');
+    await policz(s, { kwota: '1,05', data: '2026-11-18' });
+    await t.dowod('zaokraglenie-przed-dzieleniem');
+    t.rowne('złote zaokrąglone przed dzieleniem', await wiersz(s, /^Wartość w złotych/), '4,62 zł');
+    t.rowne('1,05 EUR na USD', await duzy(s), '1,15 USD');
+    // Trzecie miejsce po przecinku: ekran pokazuje 10,01, a liczy z 10,005.
+    await cel(s, 'PLN', 'PLN');
+    await policz(s, { kwota: '10,005' });
+    await t.dowod('kwota-z-trzema-miejscami');
+    const pokazana = czysty(await wynik(s).locator('.big-result__label').innerText());
+    const zPokazanej = { 'za 10,01 EUR': '44,08 zł', 'za 10,005 EUR': '44,05 zł' }[pokazana];
+    t.znanyBlad('wynik zgadza się z kwotą pokazaną na ekranie', (await duzy(s)) === zPokazanej, `${await duzy(s)} ${pokazana}`);
+  },
+
+  async weekend(s, t) {
+    // Data z kalendarza: stopka zapowiada kurs jeszcze przed kliknięciem.
+    await s.getByLabel('Kwota w walucie obcej').fill('1234,56');
+    await s.getByRole('button', { name: 'Otwórz kalendarz' }).click();
+    const kalendarz = s.getByRole('dialog', { name: 'Wybór daty zdarzenia' });
+    const niedziela = kalendarz.getByRole('button', { name: '08.11.2026', exact: true });
+    await niedziela.hover();
+    t.rowne('stopka kalendarza', czysty(await kalendarz.locator('.kalendarz__stopka').innerText()),
+      'Zdarzenie 08.11.2026 wypada w niedzielę — kurs pójdzie z 06.11.2026, ostatniego dnia roboczego przed nim.');
+    await t.dowod('kalendarz-niedziela');
+    await niedziela.click();
+    for (const [dzien, data] of [['niedziela', null], ['sobota', '2026-11-07'], ['poniedziałek', '2026-11-09']]) {
+      await policz(s, { data });
+      await t.dowod(`zdarzenie-${dzien.replace('ł', 'l')}`);
+      t.rowne(`${dzien}: wynik`, await duzy(s), '5422,80 zł');
+      t.zawiera(`${dzien}: piątkowa tabela`, await opisWiersza(s, /^Kurs EUR/), '217/A/NBP/2026 tabela z 06.11.2026');
+      t.rowne(`${dzien}: wymagany dzień`, await wiersz(s, /^Wymagany dzień kursu/), '06.11.2026');
+      t.rowne(`${dzien}: bez ostrzeżenia`, await ostrzezenie(s), '');
+    }
+  },
+
+  async swieto(s, t) {
+    // Środa 11.11: NBP nie ogłosił tabeli, więc kurs jest z wtorku.
+    await policz(s, { kwota: '1234,56', data: '2026-11-12' });
+    await t.dowod('po-11-listopada');
+    t.rowne('11.11: wynik', await duzy(s), '5419,10 zł');
+    t.zawiera('11.11: tabela', await opisWiersza(s, /^Kurs EUR/), '219/A/NBP/2026 tabela z 10.11.2026');
+    t.rowne('11.11: wymagany dzień', await wiersz(s, /^Wymagany dzień kursu/), '11.11.2026');
+    t.rowne('11.11: ostrzeżenie', await ostrzezenie(s),
+      'W dniu 11.11.2026 NBP nie ogłosił tabeli — prawdopodobnie było to święto. Zastosowano kurs z 10.11.2026.');
+
+    // Święta i weekend razem: 24, 25 i 26 grudnia 2025 bez tabel, potem sobota i niedziela.
+    await policz(s, { data: '2025-12-29' });
+    await t.dowod('po-bozym-narodzeniu');
+    t.rowne('Boże Narodzenie: wynik', await duzy(s), '5218,98 zł');
+    t.zawiera('Boże Narodzenie: tabela', await opisWiersza(s, /^Kurs EUR/), '248/A/NBP/2025 tabela z 23.12.2025');
+    t.zawiera('Boże Narodzenie: ostrzeżenie', await ostrzezenie(s), 'W dniu 26.12.2025 NBP nie ogłosił tabeli');
+
+    // Tabela B w tygodniu ze świętem w środę wyszła we wtorek.
+    await zrodlo(s, 'VND', 'VND');
+    await policz(s, { kwota: '2500000', data: '2026-11-13' });
+    await t.dowod('tabela-b-po-swiecie');
+    t.rowne('tabela B: wynik', await duzy(s), '381,20 zł');
+    t.zawiera('tabela B: numer', await opisWiersza(s, /^Kurs VND/), '045/B/NBP/2026 tabela z 10.11.2026');
+    t.zawiera('tabela B: ostrzeżenie', await ostrzezenie(s), 'Najbliższy kurs poprzedzający 12.11.2026 pochodzi z 10.11.2026');
+  },
+
+  async historia(s, t) {
+    await policz(s, { kwota: '1234,56', data: '2026-11-12' });
+    await policz(s, {});
+    await policz(s, { kwota: '62', data: '2026-11-09' });
+    await s.getByRole('button', { name: /^Historia/ }).click();
+    const wiersze = s.locator('table.historia tbody tr');
+    await t.dowod('dwa-wpisy');
+    t.rowne('powtórka nie dubluje wpisu', await wiersze.count(), 2);
+    const swiateczny = czysty(await wiersze.nth(1).innerText());
+    t.zawiera('wpis niesie komplet danych', swiateczny,
+      '12.11.2026 1234,56 EUR 4,3895 zł 219/A/NBP/2026 z 10.11.2026 5419,10 zł');
+    await s.reload();
+    await s.getByRole('button', { name: /^Historia/ }).click();
+    t.rowne('wpisy zostają po odświeżeniu', await wiersze.count(), 2);
+    await s.getByRole('button', { name: 'Usuń przeliczenie z 09.11.2026' }).click();
+    await s.reload();
+    await s.getByRole('button', { name: /^Historia/ }).click();
+    await t.dowod('po-usunieciu');
+    t.rowne('usunięcie jest trwałe', await wiersze.count(), 1);
+  },
+};
+
+/* ---------- polecenia ---------- */
+
+async function przebieg(srodowisko, nazwa, katalog) {
+  const zapis = { przebieg: nazwa, sprawdzenia: [], znaneBledy: [], zapytania: [], klopoty: [] };
+  const dir = path.join(katalog, nazwa);
+  mkdirSync(dir, { recursive: true });
+  let strona;
+  let nr = 0;
+  const wpisz = (opis, ok, jest, oczekiwane) => {
+    zapis.sprawdzenia.push({ opis, ok, jest, oczekiwane });
+    console.log(`  ${ok ? 'OK  ' : 'BŁĄD'} ${opis}: ${jest || '(pusto)'}${ok ? '' : `  — miało być: ${oczekiwane || '(pusto)'}`}`);
+  };
+  const t = {
+    rowne: (opis, jest, ma) => wpisz(opis, jest === ma, jest, ma),
+    zawiera: (opis, jest, ma) => wpisz(opis, jest.includes(ma), jest, ma),
+    // Błąd aplikacji już zgłoszony: nie psuje wyniku, ale jego naprawa tak —
+    // wtedy zamień to na t.rowne albo t.zawiera i usuń wpis z „Gotchas".
+    znanyBlad: (opis, naprawiony, jest) => {
+      if (naprawiony) return wpisz(`${opis} (znany błąd zniknął)`, false, jest, 'zwykłe sprawdzenie zamiast t.znanyBlad');
+      zapis.znaneBledy.push({ opis, jest });
+      console.log(`  ZNANY BŁĄD ${opis}: ${jest}`);
+    },
+    dowod: async (co) => {
+      const plik = path.join(dir, `${String((nr += 1)).padStart(2, '0')}-${co}`);
+      await strona.screenshot({ path: `${plik}.png`, fullPage: true });
+      writeFileSync(`${plik}.aria.txt`, await strona.locator('body').ariaSnapshot());
+    },
+  };
+  console.log(nazwa);
+  try {
+    strona = await nowaKarta(srodowisko, zapis);
+    await PRZEBIEGI[nazwa](strona, t);
+  } catch (e) {
+    zapis.klopoty.push(e.message);
+    if (strona) await t.dowod('przerwane').catch(() => {});
+  } finally {
+    await strona?.context().close();
+  }
+  for (const k of zapis.klopoty) console.log(`  BŁĄD ${k}`);
+  writeFileSync(path.join(dir, 'wynik.json'), JSON.stringify(zapis, null, 2));
+  return zapis.klopoty.length === 0 && zapis.sprawdzenia.length > 0 && zapis.sprawdzenia.every((x) => x.ok);
+}
+
+const git = (...a) => execFileSync('git', ['-C', REPO, ...a], { encoding: 'utf8' }).trim();
+
+async function doctor(srodowisko) {
+  const zapis = { zapytania: [], klopoty: [] };
+  const strona = await nowaKarta(srodowisko, zapis);
+  const naglowek = await strona.getByRole('heading', { level: 1 }).innerText();
+  await strona.context().close();
+  const zmiany = git('status', '--porcelain') ? ' + niezapisane zmiany' : '';
+  console.log(`adres      ${srodowisko.adres} (własny serwer tego przebiegu)`);
+  console.log(`wersja     ${git('rev-parse', '--short', 'HEAD')} (${git('branch', '--show-current')})${zmiany}`);
+  console.log(`aplikacja  ${naglowek}, lista walut wczytana`);
+  console.log(`kursy      ${naZywo ? 'api.nbp.pl na żywo' : 'nagranie nbp-nagranie.json'}`);
+  for (const k of zapis.klopoty) console.log(`BŁĄD ${k}`);
+  return naglowek === 'Kalkulator walut' && zapis.klopoty.length === 0;
+}
+
+const nazwy = wskazane.includes('all') ? Object.keys(PRZEBIEGI) : wskazane;
+const nieznane = nazwy.filter((n) => !Object.hasOwn(PRZEBIEGI, n));
+if (!(polecenie === 'doctor' || (polecenie === 'drive' && nazwy.length > 0)) || nieznane.length > 0) {
+  console.error(`Użycie: verify.mjs doctor | drive <all|${Object.keys(PRZEBIEGI).join('|')}> [--live]`);
+  process.exit(2);
+}
+
+const srodowisko = await uruchom();
+try {
+  let ok = await doctor(srodowisko);
+  if (ok && polecenie === 'drive') {
+    // Port w nazwie rozdziela przebiegi uruchomione w tej samej chwili.
+    const znacznik = `${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}-${new URL(srodowisko.adres).port}`;
+    const katalog = process.env.DOWODY ?? path.join(tmpdir(), 'dowody-kalkulator-walut', znacznik);
+    for (const n of nazwy) ok = (await przebieg(srodowisko, n, katalog)) && ok;
+    console.log(`dowody     ${katalog}`);
+  }
+  console.log(ok ? 'WYNIK: OK' : 'WYNIK: BŁĄD');
+  process.exitCode = ok ? 0 : 1;
+} finally {
+  await srodowisko.zamknij();
+}
