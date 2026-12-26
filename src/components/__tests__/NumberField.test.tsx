@@ -11,9 +11,9 @@ let korzen: Root;
 let kwota: number;
 
 function Formularz() {
-  const [wartosc, setWartosc] = useState(0);
-  kwota = wartosc;
-  return <NumberField label="Kwota" value={wartosc} onChange={setWartosc} suffix="EUR" />;
+  const [wpis, setWpis] = useState('');
+  kwota = parseAmount(wpis, 'EUR');
+  return <NumberField label="Kwota" value={wpis} onChange={setWpis} waluta="EUR" />;
 }
 
 /** Wpisuje kwotę i wychodzi z pola — wtedy pole przepisuje ją na zapis polski. */

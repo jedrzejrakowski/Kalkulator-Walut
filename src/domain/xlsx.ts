@@ -7,6 +7,7 @@
  * a sprawdzający może kliknąć komórkę i zobaczyć, z czego się bierze.
  */
 import { poPolsku, type DataIso } from './dates';
+import { miejscaWaluty } from './money';
 import { archiwum } from './zip';
 import { METODA, PODSTAWA, type Zestawienie } from './zestawienie';
 
@@ -23,7 +24,10 @@ const S = {
   tytul: 6,
   naglowek: 7,
   przypis: 8,
+  kwotaTysieczne: 9,
 } as const;
+
+const stylKwoty = (waluta: string) => (miejscaWaluty(waluta) === 3 ? S.kwotaTysieczne : S.kwota);
 
 /** Nagłówki kolumn tabeli głównej, A–H. */
 const KOLUMNY = ['Lp.', 'Data zdarzenia', 'Kwota', 'Waluta', 'Kurs NBP (zł)', 'Tabela NBP', 'Data tabeli', 'Wartość (zł)'];
@@ -87,7 +91,7 @@ function arkuszXml(z: Zestawienie): string {
       wiersz(pierwszy + i, [
         [0, { liczba: w.lp }],
         [1, { liczba: numerDaty(w.data), styl: S.data }],
-        [2, { liczba: w.kwota, styl: S.kwota }],
+        [2, { liczba: w.kwota, styl: stylKwoty(w.waluta) }],
         [3, { tekst: w.waluta }],
         [4, { liczba: w.kurs, styl: S.kurs }],
         [5, { tekst: w.numerTabeli }],
@@ -115,7 +119,7 @@ function arkuszXml(z: Zestawienie): string {
       nr += 1;
       wiersze.push(
         wiersz(nr, [
-          [2, { formula: `SUMIF(${zakresKol('D')},D${nr},${zakresKol('C')})`, wartosc: s.kwota, styl: S.kwota }],
+          [2, { formula: `SUMIF(${zakresKol('D')},D${nr},${zakresKol('C')})`, wartosc: s.kwota, styl: stylKwoty(s.waluta) }],
           [3, { tekst: s.waluta }],
           [4, { formula: `COUNTIF(${zakresKol('D')},D${nr})`, wartosc: s.liczba }],
           [7, { formula: `SUMIF(${zakresKol('D')},D${nr},${zakresKol('H')})`, wartosc: s.wartoscPln, styl: S.kwota }],
@@ -155,10 +159,12 @@ function arkuszXml(z: Zestawienie): string {
 const STYLE =
   '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
   '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
-  '<numFmts count="2">' +
+  '<numFmts count="3">' +
   '<numFmt numFmtId="164" formatCode="dd\\.mm\\.yyyy"/>' +
   // Kurs z pełną dokładnością tabeli: co najmniej cztery miejsca, do dwunastu.
   '<numFmt numFmtId="165" formatCode="0.0000########"/>' +
+  // Kwoty w walutach dzielonych na tysięczne, na przykład KWD.
+  '<numFmt numFmtId="166" formatCode="#,##0.000"/>' +
   '</numFmts>' +
   '<fonts count="4">' +
   '<font><sz val="11"/><name val="Calibri"/><family val="2"/></font>' +
@@ -176,7 +182,7 @@ const STYLE =
   '<border><left/><right/><top/><bottom style="thin"><color rgb="FFBFBFBF"/></bottom><diagonal/></border>' +
   '</borders>' +
   '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-  '<cellXfs count="9">' +
+  '<cellXfs count="10">' +
   '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +                              // zwykły
   '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +                // gruby
   '<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +      // data
@@ -186,6 +192,7 @@ const STYLE =
   '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +                // tytuł
   '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>' + // nagłówek
   '<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +                // przypis
+  '<xf numFmtId="166" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +      // kwota z trzema miejscami
   '</cellXfs>' +
   '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
   '</styleSheet>';

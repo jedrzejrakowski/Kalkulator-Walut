@@ -1,4 +1,4 @@
-import { doGroszy } from './grosze';
+import { doGroszy, ulamek } from './grosze';
 
 /**
  * Zaokrąglenie do pełnych groszy — tylko dla sum i różnic kwot.
@@ -15,17 +15,26 @@ const currency = new Intl.NumberFormat('pl-PL', {
   maximumFractionDigits: 2,
 });
 
-const plain = new Intl.NumberFormat('pl-PL', {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
+/** Waluty dzielone na tysięczne, a nie na setne (ISO 4217). */
+const TRZY_MIEJSCA = new Set(['BHD', 'IQD', 'JOD', 'KWD', 'LYD', 'OMR', 'TND']);
+
+/** Ile miejsc po przecinku ma kwota w tej walucie. */
+export function miejscaWaluty(kod: string): 2 | 3 {
+  return TRZY_MIEJSCA.has(kod) ? 3 : 2;
+}
+
+const zMiejscami = (ile: number) =>
+  new Intl.NumberFormat('pl-PL', { minimumFractionDigits: ile, maximumFractionDigits: ile });
+const plain = zMiejscami(2);
+const tysieczne = zMiejscami(3);
 
 export function formatPln(value: number): string {
   return currency.format(value);
 }
 
-export function formatAmount(value: number): string {
-  return plain.format(value);
+/** Kwota z tyloma miejscami, ile ma waluta; bez kodu — jak w złotych. */
+export function formatAmount(value: number, kod = 'PLN'): string {
+  return (miejscaWaluty(kod) === 3 ? tysieczne : plain).format(value);
 }
 
 /** Wskaźnik jako procent z maksymalnie dwoma miejscami, np. 0.25 -> "25%". */
@@ -69,21 +78,35 @@ function znormalizuj(raw: string): string {
   return dziesietna ? trimmed : trimmed.replace(/\./g, '');
 }
 
-/** Czy wpisana kwota ma więcej niż dwa miejsca po przecinku. */
-export function zaDuzoMiejsc(raw: string): boolean {
-  return /^\d*\.\d{3,}$/.test(znormalizuj(raw));
+/** Czy wpisana kwota ma więcej miejsc po przecinku, niż dopuszcza waluta. */
+export function zaDuzoMiejsc(raw: string, kod = 'PLN'): boolean {
+  const ulamekDziesietny = /^\d*\.(\d+)$/.exec(znormalizuj(raw))?.[1] ?? '';
+  return ulamekDziesietny.length > miejscaWaluty(kod);
 }
 
 /**
  * Parsuje kwotę wpisaną ręcznie; zero oznacza, że nie ma czego przeliczać.
  *
- * Kwoty z ułamkiem grosza nie zaokrąglamy po cichu: ekran pokazywał wtedy
+ * Kwoty zbyt dokładnej jak na walutę nie zaokrąglamy po cichu: ekran pokazywał wtedy
  * 10,01, a liczyło się 10,005. O takim wpisie mówi `zaDuzoMiejsc`.
  */
-export function parseAmount(raw: string): number {
-  if (zaDuzoMiejsc(raw)) return 0;
+export function parseAmount(raw: string, kod = 'PLN'): number {
+  if (zaDuzoMiejsc(raw, kod)) return 0;
   const value = Number(znormalizuj(raw));
   return Number.isFinite(value) && value >= 0 ? value : 0;
+}
+
+/**
+ * Wpisana kwota po zmianie waluty.
+ *
+ * Jeśli mieści się w nowej walucie, dostaje jej zapis: 10,000 KWD to 10,00 EUR.
+ * Jeśli nie, zostaje bez zmian — 10,005 przy EUR ma pokazać komunikat, a nie
+ * zmienić się w 10,01.
+ */
+export function kwotaPoZmianieWaluty(raw: string, zWaluty: string, naWalute: string): string {
+  const kwota = parseAmount(raw, zWaluty) || parseAmount(raw, naWalute);
+  const miesciSie = kwota > 0 && ulamek([kwota], [], miejscaWaluty(naWalute)) === kwota;
+  return miesciSie ? formatAmount(kwota, naWalute) : raw;
 }
 
 /** Parsuje procent wpisany ręcznie i przycina go do zakresu od 0 do 100. */

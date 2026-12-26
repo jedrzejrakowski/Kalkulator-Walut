@@ -17,6 +17,7 @@ import { przelicz, ZLOTY } from './domain/convert';
 import { dzisiaj } from './domain/dates';
 import { podpowiedzKursu } from './domain/kalendarz';
 import * as historiaDomena from './domain/historia';
+import { kwotaPoZmianieWaluty, parseAmount } from './domain/money';
 import { pobierzWaluty } from './domain/nbp';
 import { BladSesji, pobierzJa, type Konto } from './domain/konta';
 import { zalogowanyJako } from './domain/sesja';
@@ -28,7 +29,9 @@ export default function App() {
   const [bladWalut, setBladWalut] = useState<string | null>(null);
   const [kod, setKod] = useState('EUR');
   const [kodDocelowy, setKodDocelowy] = useState(ZLOTY);
-  const [kwota, setKwota] = useState(0);
+  // Tekst, a nie liczba: czy 10,005 jest poprawne, zależy od wybranej waluty.
+  const [wpisanaKwota, setWpisanaKwota] = useState('');
+  const kwota = parseAmount(wpisanaKwota, kod);
   const [data, setData] = useState(() => dzisiaj());
 
   const [ustawienia, setUstawienia] = useState<Ustawienia>(wczytaj);
@@ -91,6 +94,11 @@ export default function App() {
   useEffect(() => {
     if (kodDocelowy === kod) setKodDocelowy(ZLOTY);
   }, [kod, kodDocelowy]);
+
+  function zmienWalute(nowa: string) {
+    setWpisanaKwota(kwotaPoZmianieWaluty(wpisanaKwota, kod, nowa));
+    setKod(nowa);
+  }
 
   const gotowe = kwota > 0 && kod.trim().length === 3 && data !== '';
 
@@ -193,13 +201,13 @@ export default function App() {
 
           <NumberField
             label="Kwota w walucie obcej"
-            value={kwota}
-            onChange={setKwota}
-            suffix={kod || '—'}
+            value={wpisanaKwota}
+            onChange={setWpisanaKwota}
+            waluta={kod}
           />
 
           {waluty.length > 0 ? (
-            <CurrencyPicker waluty={waluty} wybrany={kod} onWybor={setKod} />
+            <CurrencyPicker waluty={waluty} wybrany={kod} onWybor={zmienWalute} />
           ) : (
             <label className="field">
               <span className="field-label">Waluta</span>
@@ -208,7 +216,7 @@ export default function App() {
                 value={kod}
                 maxLength={3}
                 placeholder="EUR"
-                onChange={(e) => setKod(e.target.value.toUpperCase())}
+                onChange={(e) => zmienWalute(e.target.value.toUpperCase())}
               />
               <span className="field-hint">
                 {bladWalut

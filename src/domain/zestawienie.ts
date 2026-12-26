@@ -11,6 +11,7 @@
  */
 import type { DataIso } from './dates';
 import type { Uklad, Wpis } from './historia';
+import { miejscaWaluty } from './money';
 
 export interface Wiersz {
   lp: number;
@@ -56,15 +57,15 @@ export const METODA =
   'sumy liczone z pozycji już zaokrąglonych.';
 
 /**
- * Kwota na grosze jako liczba całkowita.
+ * Kwota na najmniejsze jednostki waluty (grosze, a dla KWD tysięczne) jako liczba całkowita.
  *
- * Kwoty w zestawieniu mają najwyżej dwa miejsca po przecinku, więc pomnożone
- * przez 100 leżą o miliardowe części od liczby całkowitej — zaokrąglenie
- * zwraca dokładnie tę liczbę. Sumujemy potem liczby całkowite, bez dryfu,
+ * Kwoty w zestawieniu mają najwyżej tyle miejsc po przecinku, ile ich waluta,
+ * więc pomnożone przez 100 albo 1000 leżą o miliardowe części od liczby
+ * całkowitej — zaokrąglenie zwraca dokładnie tę liczbę. Sumujemy potem liczby całkowite, bez dryfu,
  * jaki daje dodawanie setek ułamków dziesiętnych.
  */
-const naGrosze = (kwota: number) => Math.round(kwota * 100);
-const naZlote = (grosze: number) => grosze / 100;
+const naGrosze = (kwota: number, kod = 'PLN') => Math.round(kwota * 10 ** miejscaWaluty(kod));
+const naZlote = (grosze: number, kod = 'PLN') => grosze / 10 ** miejscaWaluty(kod);
 
 /**
  * Wpisy w kolejności zestawienia.
@@ -103,13 +104,13 @@ export function zestawienie(wpisy: Wpis[], tytul: string, sporzadzono: DataIso):
   for (const w of wiersze) {
     const suma = wgWaluty.get(w.waluta) ?? { liczba: 0, kwota: 0, pln: 0 };
     suma.liczba += 1;
-    suma.kwota += naGrosze(w.kwota);
+    suma.kwota += naGrosze(w.kwota, w.waluta);
     suma.pln += naGrosze(w.wartoscPln);
     wgWaluty.set(w.waluta, suma);
   }
 
   const sumy: SumaWaluty[] = [...wgWaluty]
-    .map(([waluta, s]) => ({ waluta, liczba: s.liczba, kwota: naZlote(s.kwota), wartoscPln: naZlote(s.pln) }))
+    .map(([waluta, s]) => ({ waluta, liczba: s.liczba, kwota: naZlote(s.kwota, waluta), wartoscPln: naZlote(s.pln) }))
     .sort((a, b) => a.waluta.localeCompare(b.waluta));
 
   const daty = wiersze.map((w) => w.data).sort();

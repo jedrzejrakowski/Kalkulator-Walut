@@ -1,5 +1,6 @@
 import { poprzedniDzienRoboczy, type DataIso } from './dates';
 import { iloczyn, iloraz } from './grosze';
+import { miejscaWaluty } from './money';
 import { pobierzKurs } from './nbp';
 import type { Kurs, Przeliczenie } from './types';
 
@@ -29,7 +30,7 @@ export function zloz(
     dataZdarzenia,
     dataWymagana,
     wynikPln,
-    wynikDocelowy: kursDocelowy ? iloraz(wynikPln, kursDocelowy.kurs) : null,
+    wynikDocelowy: kursDocelowy ? iloraz(wynikPln, kursDocelowy.kurs, miejscaWaluty(kursDocelowy.kod)) : null,
     kursKrzyzowy: kursDocelowy ? kurs.kurs / kursDocelowy.kurs : null,
     kursStarszyNizWymagany:
       kurs.dataTabeli < dataWymagana ||
