@@ -8,7 +8,7 @@ const BAZA = 'https://api.nbp.pl/api/exchangerates';
  * Ile dni wstecz wolno szukać ogłoszonej tabeli.
  *
  * Tabela A wypada w każdy dzień roboczy, więc wystarczyłby tydzień. Tabela B
- * ogłaszana jest w środy, a gdy środa jest świętem, przesuwa się dalej —
+ * ogłaszana jest zwykle w środy, a gdy środa jest świętem, w innym dniu —
  * dwa tygodnie z zapasem pokrywają nawet okres świąteczno-noworoczny.
  */
 const OKNO_DNI = 16;

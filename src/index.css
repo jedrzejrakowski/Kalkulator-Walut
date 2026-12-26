@@ -593,6 +593,22 @@ ul.legal {
   margin-bottom: 12px;
 }
 
+/* Wynik policzony z innych danych niż w formularzu: czytelna zostaje tylko uwaga. */
+.uwaga-nieaktualny {
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  border-radius: 8px;
+  padding: 11px 13px;
+  font-size: 0.8438rem;
+  font-weight: 600;
+  margin: 0 0 14px;
+}
+
+.card--nieaktualna > :not(.uwaga-nieaktualny) {
+  opacity: 0.45;
+  filter: grayscale(1);
+}
+
 .warning:last-of-type {
   margin-bottom: 0;
 }

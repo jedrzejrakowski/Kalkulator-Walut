@@ -102,6 +102,14 @@ export default function App() {
 
   const gotowe = kwota > 0 && kod.trim().length === 3 && data !== '';
 
+  // Porównujemy liczby i kody, a nie tekst z pola: 10 i 10,00 to ta sama kwota.
+  const nieaktualny =
+    wynik !== null &&
+    (kwota !== wynik.kwota ||
+      kod.trim() !== wynik.kurs.kod ||
+      kodDocelowy !== (wynik.kursDocelowy?.kod ?? ZLOTY) ||
+      data !== wynik.dataZdarzenia);
+
   async function policz() {
     setLiczenie(true);
     setBlad(null);
@@ -262,7 +270,7 @@ export default function App() {
                 </p>
               </section>
             ) : wynik ? (
-              <ResultPanel wynik={wynik} />
+              <ResultPanel wynik={wynik} nieaktualny={nieaktualny} />
             ) : (
               <section className="card">
                 <h2>Wynik przeliczenia</h2>

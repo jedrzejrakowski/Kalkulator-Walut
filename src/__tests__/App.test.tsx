@@ -46,18 +46,23 @@ const pole = () => ramka.querySelector<HTMLInputElement>('input[inputmode="decim
 const przycisk = () => ramka.querySelector<HTMLButtonElement>('.kol-formularz button.primary')!;
 const komunikat = () => ramka.querySelector('.kol-formularz [role="alert"]')?.textContent ?? null;
 
-function wpisz(tekst: string) {
-  act(() => pole().focus());
+function ustaw(input: HTMLInputElement, tekst: string) {
   act(() => {
     // React podmienia setter `value`, więc zmianę widzi tylko przez natywny.
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(pole(), tekst);
-    pole().dispatchEvent(new Event('input', { bubbles: true }));
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, tekst);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
   });
+}
+
+function wpisz(tekst: string) {
+  act(() => pole().focus());
+  ustaw(pole(), tekst);
   act(() => pole().blur());
 }
 
-function wybierz(kod: string) {
-  act(() => ramka.querySelector<HTMLButtonElement>('.combo__pole')!.click());
+/** Wybiera walutę źródłową, a z `ktore = 1` docelową. */
+function wybierz(kod: string, ktore = 0) {
+  act(() => ramka.querySelectorAll<HTMLButtonElement>('.combo__pole')[ktore]!.click());
   const opcja = [...ramka.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent!.startsWith(kod))!;
   act(() => opcja.click());
 }
@@ -116,5 +121,91 @@ describe('KWD na ekranie', () => {
     const druk = [...document.querySelectorAll('.druk__tabela tbody tr')].map((w) => w.textContent);
     expect(druk[0]).toContain('10,005KWD');
     expect(druk[1]).toContain('KWD110,005126,74');
+  });
+});
+
+describe('wynik po zmianie danych', () => {
+  const UWAGA = 'Dane się zmieniły, przelicz ponownie';
+  const data = () => ramka.querySelector<HTMLInputElement>('.pole-daty input')!;
+  const przelicz = () => act(async () => przycisk().click());
+  const zapisane = () => JSON.parse(localStorage.getItem('kalkulator-walut-historia') ?? '[]').length;
+  /** Uwaga i wyszarzenie idą zawsze w parze, więc sprawdzamy je razem. */
+  const nieaktualny = () => {
+    const karta = ramka.querySelector('.kol-wynik > .card')!;
+    const uwaga = karta.querySelector('[role="status"]')?.textContent ?? null;
+    expect(karta.classList.contains('card--nieaktualna')).toBe(uwaga !== null);
+    if (uwaga !== null) expect(uwaga).toBe(UWAGA);
+    return uwaga !== null;
+  };
+
+  beforeEach(async () => {
+    ustaw(data(), '2026-11-18');
+    wpisz('10');
+    await przelicz();
+    expect(ramka.querySelector('.big-result')!.textContent).toContain('44,03');
+    expect(nieaktualny()).toBe(false);
+  });
+
+  it.each<[string, () => void, () => void]>([
+    ['kwota', () => wpisz('11'), () => wpisz('10')],
+    ['kwota niepoprawna', () => wpisz('10,005'), () => wpisz('10')],
+    ['kwota skasowana', () => wpisz(''), () => wpisz('10')],
+    ['waluta', () => wybierz('KWD'), () => wybierz('EUR')],
+    ['waluta docelowa', () => wybierz('KWD', 1), () => wybierz('PLN', 1)],
+    ['data', () => ustaw(data(), '2026-11-17'), () => ustaw(data(), '2026-11-18')],
+  ])('%s: zmiana wyszarza wynik, powrót przywraca', (_nazwa, zmien, przywroc) => {
+    zmien();
+    expect(nieaktualny()).toBe(true);
+    // Stary wynik zostaje na ekranie, a historia bez nowych wpisów.
+    expect(ramka.querySelector('.big-result')!.textContent).toContain('44,03');
+    expect(zapisane()).toBe(1);
+    przywroc();
+    expect(nieaktualny()).toBe(false);
+  });
+
+  it('reaguje w trakcie pisania, zanim pole straci fokus', () => {
+    ustaw(pole(), '100');
+    expect(nieaktualny()).toBe(true);
+  });
+
+  it.each(['10', '10,00', '10.00', '10,0'])('zapis %s to ta sama kwota', (tekst) => {
+    ustaw(pole(), tekst);
+    expect(nieaktualny()).toBe(false);
+    act(() => pole().focus());
+    act(() => pole().blur());
+    expect(nieaktualny()).toBe(false);
+  });
+
+  it('ponowne przeliczenie daje zwykły wynik', async () => {
+    wpisz('20');
+    expect(nieaktualny()).toBe(true);
+    await przelicz();
+    expect(nieaktualny()).toBe(false);
+    expect(ramka.querySelector('.big-result')!.textContent).toContain('88,06');
+    expect(zapisane()).toBe(2);
+  });
+
+  it('dane zmienione w trakcie pobierania kursu: nowy wynik od razu jest nieaktualny', async () => {
+    wpisz('20');
+    await act(async () => {
+      przycisk().click();
+      ustaw(pole(), '30');
+    });
+    expect(ramka.querySelector('.big-result')!.textContent).toContain('88,06');
+    expect(nieaktualny()).toBe(true);
+  });
+});
+
+describe('rytm tabeli B', () => {
+  it('pod walutą i nad jej listą jest „zwykle w środy”, bo święto przesuwa tabelę', () => {
+    wybierz('KWD');
+    const waluta = () => ramka.querySelector('.kol-formularz .combo')!.parentElement!;
+    expect(waluta().textContent).toContain('Kurs KWD pochodzi z tabeli B, ogłaszanej raz w tygodniu, zwykle w środy.');
+
+    act(() => waluta().querySelector<HTMLButtonElement>('.combo__pole')!.click());
+    const tabelaB = [...waluta().querySelectorAll<HTMLButtonElement>('.segmented button')].find((b) => b.textContent!.startsWith('Tabela B'))!;
+    act(() => tabelaB.click());
+    expect(waluta().textContent).toContain('ogłaszana raz w tygodniu, zwykle w środy');
+    expect(tabelaB.title).toContain('zwykle w środy');
   });
 });

@@ -33,6 +33,7 @@ Plik funkcji ma tytuł, jeden akapit i cztery sekcje: `Sub-features`, `How to ge
 ## Features
 
 - [Przeliczenie](przeliczenie.md) — kwota w walucie obcej na złote albo inną walutę.
+- [Nieaktualny wynik](nieaktualny-wynik.md) — wyszarzenie po zmianie danych w formularzu.
 - [Zaokrąglenia](zaokraglenia.md) — zgodność co do grosza.
 - [Waluty z trzema miejscami](trzy-miejsca.md) — KWD i sześć innych walut, od pola kwoty po Excel.
 - [Kurs po dniu wolnym](kurs-dnia-wolnego.md) — weekend, święto, tabela B.

@@ -194,6 +194,8 @@ const PRZEBIEGI = {
     await policz(s, { kwota: '2500000' });
     await t.dowod('vnd-tabela-b');
     t.rowne('VND z tabeli B', await duzy(s), '381,20 zł');
+    t.rowne('podpowiedź pod walutą', czysty(await s.locator('.kol-formularz').getByText(/^Kurs VND pochodzi/).innerText()),
+      'Kurs VND pochodzi z tabeli B, ogłaszanej raz w tygodniu, zwykle w środy.');
     t.rowne('kurs VND z pełną dokładnością', await wiersz(s, /^Kurs VND/), '0,00015248 zł');
 
     // Tylko VND ma starszą tabelę (z 10.11); kurs EUR jest z wymaganego 17.11.
@@ -352,6 +354,57 @@ const PRZEBIEGI = {
     const excel = readFileSync(t.plik('zestawienie.xlsx'), 'utf8');
     t.rowne('Excel: kwota 10.005 i format z trzema miejscami',
       /<c r="C7"[^>]*><v>10\.005<\/v>/.test(excel) && excel.includes('formatCode="#,##0.000"'), true);
+  },
+
+  async nieaktualny(s, t) {
+    const UWAGA = 'Dane się zmieniły, przelicz ponownie';
+    const uwaga = async () => czysty((await wynik(s).getByRole('status').allInnerTexts()).join(' '));
+    // Krycie z przeglądarki, a nie klasa: ma być widać, że wynik jest wyszarzony.
+    const krycie = () => wynik(s).locator('.big-result').evaluate((e) => getComputedStyle(e).opacity);
+    const stary = async (co) => {
+      t.rowne(`${co}: uwaga`, await uwaga(), UWAGA);
+      t.rowne(`${co}: wynik wyszarzony`, Number(await krycie()) < 0.6, true);
+      t.rowne(`${co}: kwota bez zmian`, await duzy(s), '44,03 zł');
+    };
+    const zwykly = async (co) => t.rowne(`${co}: zwykły wynik`, `${await uwaga()}${await krycie()}`, '1');
+    const kwota = s.getByLabel('Kwota w walucie obcej');
+    const data = s.getByLabel('Data zdarzenia gospodarczego');
+
+    await kwota.pressSequentially('10');
+    await policz(s, { data: '2026-11-18' });
+    t.rowne('pole po przeliczeniu', await kwota.inputValue(), '10,00');
+    await zwykly('10 przepisane na 10,00');
+
+    await kwota.fill('25');
+    await t.dowod('zmieniona-kwota');
+    await stary('kwota');
+    const gora = async (co) => (await wynik(s).locator(co).boundingBox()).y;
+    t.rowne('uwaga stoi nad wynikiem', (await gora('[role="status"]')) < (await gora('.big-result')), true);
+    await kwota.fill('10');
+    await zwykly('kwota przywrócona');
+
+    await zrodlo(s, 'USD', 'USD');
+    await stary('waluta');
+    await zrodlo(s, 'EUR', 'EUR');
+    await zwykly('waluta przywrócona');
+
+    await cel(s, 'USD', 'USD');
+    await stary('waluta docelowa');
+    await cel(s, 'PLN', 'PLN');
+    await zwykly('waluta docelowa przywrócona');
+
+    await data.fill('2026-11-17');
+    await stary('data');
+    await data.fill('2026-11-18');
+    await zwykly('data przywrócona');
+
+    const licznik = async () => czysty(await s.locator('.pasek__licznik').innerText());
+    t.rowne('zmiany bez przeliczenia nie trafiają do historii', await licznik(), '1');
+    await policz(s, { kwota: '25' });
+    await t.dowod('po-ponownym-przeliczeniu');
+    await zwykly('po ponownym przeliczeniu');
+    t.rowne('nowy wynik', await duzy(s), '110,08 zł');
+    t.rowne('nowe przeliczenie w historii', await licznik(), '2');
   },
 
   async panel(s, t) {

@@ -22,12 +22,23 @@ function uwagaOStarszejTabeli(k: Kurs, dataWymagana: DataIso): string {
     : `W dniu ${poPolsku(dataWymagana)} NBP nie ogłosił tabeli A, choć był to dzień roboczy. Zastosowano kurs ${k.kod} z ${poPolsku(k.dataTabeli)}.`;
 }
 
-export function ResultPanel({ wynik }: { wynik: Przeliczenie }) {
+interface Props {
+  wynik: Przeliczenie;
+  /** Formularz ma już inne dane niż te, z których policzono wynik. */
+  nieaktualny?: boolean;
+}
+
+export function ResultPanel({ wynik, nieaktualny = false }: Props) {
   const { kurs, kursDocelowy } = wynik;
   const przezZlotego = kursDocelowy !== null;
 
   return (
-    <section className="card">
+    <section className={nieaktualny ? 'card card--nieaktualna' : 'card'}>
+      {nieaktualny ? (
+        <p className="uwaga-nieaktualny" role="status">
+          Dane się zmieniły, przelicz ponownie
+        </p>
+      ) : null}
       <h2>Wynik przeliczenia</h2>
 
       <div className="big-result">
