@@ -526,6 +526,116 @@ const PRZEBIEGI = {
     }
   },
 
+  async kopiowanie(s, t) {
+    const przycisk = wynik(s).getByRole('button', { name: /^(Kopiuj opis|Skopiowano)$/ });
+    const schowek = () => s.evaluate(() => navigator.clipboard.readText());
+    const ksiegi = async () => czysty((await wynik(s).locator('.big-result__ksiegi').allInnerTexts()).join(' '));
+
+    await policz(s, { kwota: '1234,56', data: '2026-11-12' });
+    t.rowne('na złote: bez linii „do ksiąg”', await ksiegi(), '');
+    await cel(s, 'VND', 'VND');
+    t.rowne('nieaktualny wynik: kopiowanie zablokowane', await przycisk.isDisabled(), true);
+    await policz(s, {});
+    t.rowne('na VND: kwota do ksiąg w zielonym polu', await ksiegi(), '5419,10 zł do ksiąg');
+
+    await przycisk.click();
+    // Zapis do schowka jest asynchroniczny; brak potwierdzenia przerwie przebieg.
+    await wynik(s).getByRole('button', { name: 'Skopiowano' }).waitFor();
+    t.rowne('potwierdzenie', await przycisk.innerText(), 'Skopiowano');
+    await t.dowod('skopiowano');
+    const zWyniku = await schowek();
+    t.rowne('skopiowany opis', czysty(zWyniku), '1234,56 EUR po kursie 4,3895 zł = 5419,10 zł; '
+      + '5419,10 zł ÷ 0,00015248 zł = 35 539 742,92 VND; '
+      + 'tabele 219/A/NBP/2026 z 10.11.2026 oraz 045/B/NBP/2026 z 10.11.2026; zdarzenie gospodarcze 12.11.2026');
+    await s.clock.fastForward(2500);
+    t.rowne('potwierdzenie znika', await przycisk.innerText(), 'Kopiuj opis');
+
+    // Odmowa przeglądarki, np. przez politykę firmową.
+    const odmow = () => s.evaluate(() => {
+      navigator.clipboard.writeText = () => Promise.reject(new DOMException('denied', 'NotAllowedError'));
+    });
+    await odmow();
+    await przycisk.click();
+    t.rowne('odmowa przy wyniku: komunikat', await wynik(s).getByRole('alert').innerText(), 'Nie udało się skopiować.');
+    await t.dowod('odmowa-wynik');
+
+    await s.reload();
+    await s.getByRole('button', { name: /^Historia/ }).click();
+    const wiersz0 = s.locator('table.historia tbody tr').first();
+    await s.evaluate(() => navigator.clipboard.writeText(''));
+    await wiersz0.getByRole('button', { name: 'Kopiuj opis' }).click();
+    await wiersz0.getByRole('button', { name: 'Skopiowano' }).waitFor();
+    t.rowne('historia kopiuje dokładnie to samo', (await schowek()) === zWyniku, true);
+    await odmow();
+    await wiersz0.getByRole('button', { name: /^(Kopiuj opis|Skopiowano)$/ }).click();
+    t.rowne('odmowa w historii: komunikat', await wiersz0.getByRole('alert').innerText(), 'Nie udało się skopiować.');
+    await t.dowod('odmowa-historia');
+  },
+
+  async cofanie(_, t) {
+    const kwoty = async (s) => (await s.locator('table.historia td[data-etykieta="Kwota"]').allInnerTexts())
+      .map((k) => czysty(k).replace(/^KWOTA /i, '').split(',')[0]).join(' ');
+    const usun = (s, nr) => s.locator('table.historia tbody tr').nth(nr).getByRole('button', { name: /^Usuń/ });
+    const cofnij = (s) => s.getByRole('button', { name: 'Cofnij', exact: true });
+    const historia = (s) => s.getByRole('button', { name: /^Historia/ }).click();
+    const przygotuj = async (s, ile) => {
+      await s.getByLabel('Data zdarzenia gospodarczego').fill('2026-11-12');
+      for (let i = 1; i <= ile; i += 1) await policz(s, { kwota: String(i) });
+      await historia(s);
+    };
+
+    // Telefon z listą dłuższą niż ekran.
+    let s = await t.karta({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    await przygotuj(s, 8);
+    const kopiujB = await s.locator('table.historia tbody tr').nth(0).getByRole('button', { name: 'Kopiuj opis' }).boundingBox();
+    const usunB = await usun(s, 0).boundingBox();
+    t.rowne(`telefon: przyciski ${kopiujB.height} i ${usunB.height} px wysokości`, Math.min(kopiujB.height, usunB.height) >= 44, true);
+    const odstep = Math.round(usunB.x - kopiujB.x - kopiujB.width);
+    t.rowne(`telefon: odstęp ${odstep} px`, odstep >= 12, true);
+    await usun(s, 6).tap();
+    t.rowne('komunikat', czysty(await s.locator('.cofnij').innerText()), 'Usunięto. Cofnij');
+    const ramka = await s.locator('.cofnij').boundingBox();
+    t.rowne('komunikat na ekranie przy przewiniętej liście',
+      (await s.evaluate(() => scrollY)) > 0 && ramka.y >= 0 && ramka.y + ramka.height <= 844 && ramka.x >= 0 && ramka.x + ramka.width <= 390, true);
+    await t.dowod('telefon-usunieto', false);
+    t.rowne('wpis zniknął', await kwoty(s), '8 7 6 5 4 3 1');
+    await cofnij(s).tap();
+    t.rowne('wpis wrócił na swoje miejsce', await kwoty(s), '8 7 6 5 4 3 2 1');
+    await s.reload();
+    await historia(s);
+    t.rowne('także po odświeżeniu', await kwoty(s), '8 7 6 5 4 3 2 1');
+
+    // Komputer, sama klawiatura.
+    s = await t.karta({});
+    await przygotuj(s, 4);
+    await usun(s, 1).focus();
+    await s.keyboard.press('Enter');
+    t.rowne('klawiatura: fokus na „Cofnij”', await cofnij(s).evaluate((e) => e === document.activeElement), true);
+    await t.dowod('komputer-usunieto', false);
+    await s.keyboard.press('Enter');
+    t.rowne('klawiatura: wpis wrócił', await kwoty(s), '4 3 2 1');
+    t.rowne('klawiatura: fokus na przywróconym wpisie', await usun(s, 1).evaluate((e) => e === document.activeElement), true);
+
+    // Podwójne kliknięcie: drugi raz trafia już w następny wiersz.
+    const cel = await usun(s, 0).boundingBox();
+    await s.mouse.dblclick(cel.x + cel.width / 2, cel.y + cel.height / 2, { delay: 40 });
+    t.rowne('podwójne kliknięcie usuwa jeden wpis', await kwoty(s), '3 2 1');
+    await s.clock.fastForward(5000);
+    await usun(s, 0).click();
+    await s.clock.fastForward(5000);
+    t.rowne('kolejne usunięcie zastępuje komunikat', await s.locator('.cofnij').count(), 1);
+    // Nowe przeliczenie w międzyczasie.
+    await s.getByRole('button', { name: 'Przelicz', exact: true }).click();
+    await policz(s, { kwota: '50' });
+    await cofnij(s).click();
+    await historia(s);
+    t.rowne('cofnięcie zostawia nowy wpis', await kwoty(s), '50 3 2 1');
+    await usun(s, 0).click();
+    await s.clock.fastForward(8500);
+    t.rowne('po 8 sekundach komunikat znika', await s.locator('.cofnij').count(), 0);
+    t.rowne('a wpis zostaje usunięty', await kwoty(s), '3 2 1');
+  },
+
   async historia(s, t) {
     await policz(s, { kwota: '1234,56', data: '2026-11-12' });
     await policz(s, {});
