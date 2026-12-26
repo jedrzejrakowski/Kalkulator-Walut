@@ -1,6 +1,9 @@
 html {
   /* Skala pisma z panelu ustawień; rozmiary są względne, więc zmieniają się razem. */
   font-size: calc(16px * var(--skala, 1));
+  /* Po przeliczeniu strona rośnie i dostaje pasek przewijania. Bez stałego
+     miejsca na niego kolumny się zwężały, a pola formularza przesuwały. */
+  scrollbar-gutter: stable;
 }
 
 :root {
@@ -162,7 +165,7 @@ h3 {
 }
 
 .kol-formularz { grid-area: formularz; }
-.kol-wynik { grid-area: wynik; }
+.kol-wynik { grid-area: wynik; scroll-margin-top: 12px; }
 .kol-wykres { grid-area: wykres; }
 
 /* Formularz obok wyniku — pionowo wszystko zajmowało prawie dwa ekrany. */
@@ -188,9 +191,6 @@ h3 {
   }
 
   .layout > div > .card + .card { margin-top: 0; }
-
-  /* Przycisk przy dolnej krawędzi — wolne miejsce wygląda wtedy na zamierzone. */
-  .layout > div > .card > button.primary { margin-top: auto; }
 
   /* Zwijana podstawa prawna zamyka kartę wyniku od dołu. */
   .layout > div > .card > details.legal-box { margin-top: auto; }
@@ -225,17 +225,15 @@ h3 {
 
   /*
    * Karty w rzędzie kończą się na tej samej wysokości, a treść mają różnej
-   * długości — nadmiar rozkładamy więc między sekcje, zamiast zbierać go
-   * w jedną dziurę przy dolnej krawędzi. Rozstrzelona karta czyta się jak
-   * zamierzona, dziura nad przyciskiem nie.
+   * długości — w karcie wyniku nadmiar rozkładamy więc między sekcje, zamiast
+   * zbierać go w jedną dziurę przy dolnej krawędzi.
    *
-   * Tylko przy trzech kolumnach: przy dwóch formularz sięga wysokości wyniku
-   * i wykresu razem, więc ten sam zabieg rozrzuciłby pola po pół ekranu.
+   * Formularza to nie dotyczy: jego pola i przycisk muszą stać w tym samym
+   * miejscu przed przeliczeniem i po nim, bo zwykle liczy się kilka faktur
+   * z rzędu. Wolne miejsce zostaje pod przyciskiem.
    */
-  .layout > div.kol-formularz > .card,
   .layout > div.kol-wynik > .card { justify-content: space-between; }
 
-  .layout > div.kol-formularz > .card > button.primary,
   .layout > div.kol-wynik > .card > details.legal-box { margin-top: 0; }
 }
 
@@ -1589,6 +1587,30 @@ table.historia tbody tr:hover { background: var(--surface-alt); }
   .page-header__sub { margin-top: 0; }
 }
 
+/* Telefon: ten sam nagłówek w jednym rzędzie, wyrównany do lewej, bo zębatka
+   stoi po prawej. Wyśrodkowany zajmował jedną trzecią ekranu nad formularzem. */
+@media (max-width: 759px) {
+  .page-header {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 12px;
+    text-align: left;
+    padding: 0 46px 14px 0;
+    margin-bottom: 16px;
+  }
+
+  .page-header__mark {
+    grid-row: 1 / span 2;
+    width: 40px;
+    height: 40px;
+    margin-bottom: 0;
+    border-radius: 10px;
+  }
+
+  .page-header h1 { font-size: 1.25rem; }
+  .page-header__sub { margin-top: 0; }
+}
+
 /* --- pole daty z własnym kalendarzem --- */
 
 .pole-daty__wiersz { position: relative; }
@@ -1807,22 +1829,23 @@ th.historia__prawa .historia__sort { flex-direction: row-reverse; }
 
 @media (max-width: 759px) {
   .historia__sortuj {
-    display: flex;
-    align-items: center;
-    gap: 8px;
     font-size: 0.8125rem;
     color: var(--text-muted);
   }
 
   .historia__sortuj select {
-    width: auto;
-    flex: 1;
     padding: 6px 9px;
     font-size: 0.8125rem;
   }
 
-  .historia__narzedzia { display: grid; gap: 10px; }
-  .historia__filtr select { flex: 1; }
+  /* Etykiety nad polami, a pola zwężają się razem z kartą — obok etykiet
+     wystawały poza nią, a na 360 px rozpychały całą stronę. */
+  .historia__narzedzia { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .historia__narzedzia > .link { justify-self: start; }
+  .historia__filtr,
+  .historia__sortuj { display: grid; gap: 4px; }
+  .historia__filtr select,
+  .historia__sortuj select { width: 100%; min-width: 0; }
 }
 
 /* --- zakres dat w historii --- */
@@ -1840,8 +1863,8 @@ th.historia__prawa .historia__sort { flex-direction: row-reverse; }
 }
 
 @media (max-width: 759px) {
-  .historia__zakres { display: grid; grid-template-columns: 1fr 1fr; }
-  .historia__zakres input[type='date'] { width: 100%; }
+  .historia__zakres { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .historia__zakres input[type='date'] { width: 100%; min-width: 0; }
 }
 
 /* --- zestawienie do druku i PDF --- */

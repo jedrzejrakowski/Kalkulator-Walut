@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { CurrencyPicker } from './components/CurrencyPicker';
 import { Logo } from './components/Logo';
 import { EkranHistorii } from './components/EkranHistorii';
@@ -23,6 +23,14 @@ import { BladSesji, pobierzJa, type Konto } from './domain/konta';
 import { zalogowanyJako } from './domain/sesja';
 import { wczytaj, zapisz, zastosuj, type Ustawienia } from './domain/ustawienia';
 import type { Przeliczenie, Waluta } from './domain/types';
+
+/** Przewija do kolumny wyniku, ale tylko gdy kwoty albo błędu nie widać w całości. */
+function pokazWynik(kolumna: HTMLElement) {
+  const ramka = kolumna.querySelector('.big-result, [role="alert"]')?.getBoundingClientRect();
+  if (!ramka || (ramka.top >= 0 && ramka.bottom <= window.innerHeight)) return;
+  const bezAnimacji = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  kolumna.scrollIntoView({ behavior: bezAnimacji ? 'auto' : 'smooth', block: 'start' });
+}
 
 export default function App() {
   const [waluty, setWaluty] = useState<Waluta[]>([]);
@@ -68,6 +76,15 @@ export default function App() {
   const [wynik, setWynik] = useState<Przeliczenie | null>(null);
   const [blad, setBlad] = useState<string | null>(null);
   const [liczenie, setLiczenie] = useState(false);
+
+  // Na telefonie wynik i błąd lądują pod formularzem, poza ekranem — wyglądało
+  // to, jakby przycisk nie zadziałał. Licznik, a nie sam wynik, bo kolejny błąd
+  // o tej samej treści też trzeba pokazać.
+  const kolWynik = useRef<HTMLDivElement>(null);
+  const [policzono, setPoliczono] = useState(0);
+  useEffect(() => {
+    if (policzono > 0 && kolWynik.current) pokazWynik(kolWynik.current);
+  }, [policzono]);
 
   // Ustawienia przenosimy do zmiennych CSS i nasłuchujemy zmiany motywu systemu,
   // bo przy wyborze „jak w systemie" paleta musi za nim podążać.
@@ -127,6 +144,7 @@ export default function App() {
       setWynik(null);
       setBlad(e instanceof Error ? e.message : 'Nie udało się pobrać kursu.');
     } finally {
+      setPoliczono((n) => n + 1);
       setLiczenie(false);
     }
   }
@@ -262,7 +280,7 @@ export default function App() {
         </section>
           </div>
 
-          <div className="kol-wynik results">
+          <div className="kol-wynik results" ref={kolWynik}>
             {blad ? (
               <section className="card">
                 <p className="error" role="alert">

@@ -209,3 +209,62 @@ describe('rytm tabeli B', () => {
     expect(tabelaB.title).toContain('zwykle w środy');
   });
 });
+
+describe('pokazywanie wyniku po przeliczeniu', () => {
+  const przewin = vi.fn();
+  let ograniczAnimacje: boolean;
+
+  /** Wynik i błąd leżą na podanej wysokości; ekran w jsdom ma 768 px. */
+  const ustawPolozenie = (top: number) =>
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, top, 300, 100));
+
+  beforeEach(() => {
+    przewin.mockClear();
+    ograniczAnimacje = false;
+    vi.stubGlobal('matchMedia', (pytanie: string) => ({
+      matches: pytanie.includes('reduced-motion') && ograniczAnimacje, addEventListener() {}, removeEventListener() {},
+    }));
+    Element.prototype.scrollIntoView = function (this: Element, opcje) {
+      if (this.classList.contains('kol-wynik')) przewin(opcje);
+    };
+    wpisz('10');
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each([['pod ekranem', 900], ['ucięty na dole', 700], ['nad ekranem', -50]])('%s: przewija', async (_opis, top) => {
+    ustawPolozenie(top);
+    await act(async () => przycisk().click());
+    expect(przewin).toHaveBeenCalledExactlyOnceWith({ behavior: 'smooth', block: 'start' });
+  });
+
+  it('widoczny: nie przewija', async () => {
+    ustawPolozenie(300);
+    await act(async () => przycisk().click());
+    expect(ramka.querySelector('.big-result')).not.toBeNull();
+    expect(przewin).not.toHaveBeenCalled();
+  });
+
+  it('przy ograniczonych animacjach przeskakuje od razu', async () => {
+    ograniczAnimacje = true;
+    ustawPolozenie(900);
+    await act(async () => przycisk().click());
+    expect(przewin).toHaveBeenCalledExactlyOnceWith({ behavior: 'auto', block: 'start' });
+  });
+
+  it('błąd pobierania kursu też pokazuje', async () => {
+    ustawPolozenie(900);
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('failed to fetch'))));
+    await act(async () => przycisk().click());
+    expect(ramka.querySelector('.kol-wynik [role="alert"]')!.textContent).toContain('Brak połączenia');
+    expect(przewin).toHaveBeenCalledOnce();
+  });
+
+  it('sama zmiana danych nie przewija', async () => {
+    ustawPolozenie(300);
+    await act(async () => przycisk().click());
+    ustawPolozenie(900);
+    wpisz('25');
+    expect(przewin).not.toHaveBeenCalled();
+  });
+});
