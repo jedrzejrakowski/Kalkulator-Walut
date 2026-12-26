@@ -50,3 +50,32 @@ describe('daty kalendarzowe', () => {
     expect(poPolsku('2026-06-24')).toBe('24.06.2026');
   });
 });
+
+describe('dzień kursu a polskie święta', () => {
+  it.each([
+    ['11 listopada', '2026-11-12', '2026-11-10'],
+    ['Wigilia i oba dni Bożego Narodzenia, potem weekend', '2025-12-29', '2025-12-23'],
+    ['Nowy Rok', '2026-01-02', '2025-12-31'],
+    ['Trzech Króli', '2026-01-07', '2026-01-05'],
+    ['Poniedziałek Wielkanocny, za nim weekend', '2026-04-07', '2026-04-03'],
+    ['Boże Ciało', '2026-06-05', '2026-06-03'],
+    ['1 i 3 maja', '2023-05-04', '2023-05-02'],
+    ['15 sierpnia', '2025-08-18', '2025-08-14'],
+    ['Wszystkich Świętych', '2027-11-02', '2027-10-29'],
+  ])('pomija: %s', (_opis, zdarzenie, dzienKursu) => {
+    expect(poprzedniDzienRoboczy(zdarzenie)).toBe(dzienKursu);
+  });
+
+  it('Wigilia jest wolna dopiero od 2025 roku', () => {
+    expect(poprzedniDzienRoboczy('2024-12-27')).toBe('2024-12-24');
+  });
+
+  it('Trzech Króli jest wolne dopiero od 2011 roku', () => {
+    expect(poprzedniDzienRoboczy('2010-01-07')).toBe('2010-01-06');
+    expect(poprzedniDzienRoboczy('2011-01-07')).toBe('2011-01-05');
+  });
+
+  it('zostawia 12 listopada 2018, bo NBP ogłosił wtedy tabelę', () => {
+    expect(poprzedniDzienRoboczy('2018-11-13')).toBe('2018-11-12');
+  });
+});

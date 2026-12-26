@@ -45,6 +45,18 @@ describe('ostrzeżenie o starszej tabeli', () => {
     expect(uwagi[1]).toContain('VND');
   });
 
+  it('po święcie milczy, bo kurs jest z wymaganego dnia', () => {
+    const poSwiecie = zloz(100, '2026-11-12', { ...eur, dataTabeli: '2026-11-10' });
+    expect(poSwiecie.dataWymagana).toBe('2026-11-10');
+    expect(renderToStaticMarkup(<ResultPanel wynik={poSwiecie} />)).not.toContain('class="warning"');
+  });
+
+  it('braku tabeli A w dzień roboczy nie tłumaczy świętem', () => {
+    const [uwaga] = ostrzezenia({ ...eur, dataTabeli: '2026-11-16' }, null);
+    expect(uwaga).toContain('W dniu 17.11.2026 NBP nie ogłosił tabeli A');
+    expect(uwaga).not.toContain('prawdopodobnie');
+  });
+
   it('milczy, gdy obie tabele są z wymaganego dnia', () => {
     expect(ostrzezenia(eur, null)).toEqual([]);
   });

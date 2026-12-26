@@ -19,7 +19,7 @@ const formatKrzyzowego = new Intl.NumberFormat('pl-PL', { maximumSignificantDigi
 function uwagaOStarszejTabeli(k: Kurs, dataWymagana: DataIso): string {
   return k.tabela === 'B'
     ? `Tabela B jest ogłaszana raz w tygodniu, zwykle w środy. Ostatni kurs ${k.kod} do ${poPolsku(dataWymagana)} włącznie pochodzi z ${poPolsku(k.dataTabeli)} i to on obowiązuje.`
-    : `W dniu ${poPolsku(dataWymagana)} NBP nie ogłosił tabeli A — prawdopodobnie było to święto. Zastosowano kurs ${k.kod} z ${poPolsku(k.dataTabeli)}.`;
+    : `W dniu ${poPolsku(dataWymagana)} NBP nie ogłosił tabeli A, choć był to dzień roboczy. Zastosowano kurs ${k.kod} z ${poPolsku(k.dataTabeli)}.`;
 }
 
 export function ResultPanel({ wynik }: { wynik: Przeliczenie }) {
