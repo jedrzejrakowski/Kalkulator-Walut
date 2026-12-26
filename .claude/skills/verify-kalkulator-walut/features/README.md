@@ -14,6 +14,7 @@ przeczytaj plik funkcji, której dotyczy zmiana.
 ## Driving conventions
 
 - Każda zmiana danych idzie przez pola i przyciski, nie przez kod ani `localStorage`.
+- Paski przewijania są widoczne, jak w Windows. Inny ekran, dotyk albo ograniczone animacje ustawia `t.karta({...})`.
 - Elementów szukaj po roli i polskiej nazwie. Klasy CSS tylko tam, gdzie element nie ma roli
   (`.big-result__value`, `.warning`, `.kalendarz__stopka`).
 - Oczekiwane kwoty są wpisane w `verify.mjs` i policzone poza aplikacją.
@@ -34,10 +35,11 @@ Plik funkcji ma tytuł, jeden akapit i cztery sekcje: `Sub-features`, `How to ge
 
 - [Przeliczenie](przeliczenie.md) — kwota w walucie obcej na złote albo inną walutę.
 - [Nieaktualny wynik](nieaktualny-wynik.md) — wyszarzenie po zmianie danych w formularzu.
+- [Układ](uklad.md) — telefon i komputer: co widać po przeliczeniu i co stoi w miejscu.
 - [Zaokrąglenia](zaokraglenia.md) — zgodność co do grosza.
 - [Waluty z trzema miejscami](trzy-miejsca.md) — KWD i sześć innych walut, od pola kwoty po Excel.
 - [Kurs po dniu wolnym](kurs-dnia-wolnego.md) — weekend, święto, tabela B.
 - [Historia](historia.md) — zapis przeliczeń w przeglądarce.
 
 Jeszcze bez przebiegu: zestawienie PDF i Excel poza zapisem kwot w KWD, wykres kursu, ustawienia wyglądu, logowanie
-i konta (serwer z `vps/`), układ na telefonie.
+i konta (serwer z `vps/`).

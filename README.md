@@ -135,13 +135,18 @@ Rozmieszczenie opisane jest nazwanymi obszarami siatki, więc kolejność w kodz
 zostaje ta sama we wszystkich trzech układach — zmienia się tylko mapa obszarów.
 
 Karty w jednym rzędzie kończą się na tej samej wysokości, a treść mają różnej
-długości. Wolne miejsce nie zbiera się w jedną dziurę: wykres wypełnia je
-rysunkiem, formularz i karta wyniku rozkładają je między swoje sekcje, a karta
-bez treści układa komunikat na środku.
+długości. Wykres wypełnia wolne miejsce rysunkiem, karta wyniku przy trzech
+kolumnach rozkłada je między swoje sekcje, a karta bez treści układa komunikat
+na środku.
 
-Rozkładanie działa tylko przy trzech kolumnach. Przy dwóch formularz sięga
-wysokości wyniku i wykresu razem, więc ten sam zabieg rozrzuciłby pola po pół
-ekranu — tam przycisk zostaje przy dolnej krawędzi.
+Formularz się nie rozciąga: pola i przycisk stoją w tym samym miejscu przed
+przeliczeniem i po nim, bo zwykle liczy się kilka faktur z rzędu. Wolne miejsce
+zostaje pod przyciskiem. Z tego samego powodu strona ma zarezerwowane miejsce
+na pasek przewijania (`scrollbar-gutter`).
+
+Na telefonie wynik jest pod formularzem, więc po przeliczeniu strona przewija się
+do niego albo do błędu pobierania kursu — tylko gdy go nie widać i bez animacji,
+jeśli system prosi o ich ograniczenie. Poniżej 760 px nagłówek też stoi w rzędzie.
 
 ## Wykres historyczny
 

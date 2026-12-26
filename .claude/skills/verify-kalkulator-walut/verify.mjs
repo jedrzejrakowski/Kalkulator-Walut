@@ -463,7 +463,9 @@ const PRZEBIEGI = {
     const krycie = () => wynik(s).locator('.big-result').evaluate((e) => getComputedStyle(e).opacity);
     const stary = async (co) => {
       t.rowne(`${co}: uwaga`, await uwaga(), UWAGA);
-      t.rowne(`${co}: wynik wyszarzony`, Number(await krycie()) < 0.6, true);
+      // Poniżej 0,6 kwota w motywie jasnym ma kontrast gorszy niż 4,5:1, powyżej 0,7 wygląda na aktualną.
+      const k = Number(await krycie());
+      t.rowne(`${co}: wynik wyszarzony, ale czytelny (${k})`, k >= 0.6 && k <= 0.7, true);
       t.rowne(`${co}: kwota bez zmian`, await duzy(s), '44,03 zł');
     };
     const zwykly = async (co) => t.rowne(`${co}: zwykły wynik`, `${await uwaga()}${await krycie()}`, '1');
