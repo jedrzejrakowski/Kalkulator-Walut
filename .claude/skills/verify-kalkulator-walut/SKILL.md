@@ -1,6 +1,6 @@
 ---
 name: verify-kalkulator-walut
-description: Sprawdza Kalkulator walut NBP w prawdziwej przeglądarce na lokalnym serwerze - przeliczenie, zaokrąglenia do grosza, kurs NBP po weekendzie i święcie, historię. Użyj po każdej zmianie w src/ (zwłaszcza convert, grosze, dates, nbp, ResultPanel), przed otwarciem PR i gdy trzeba dowieść, że kalkulator liczy poprawnie.
+description: Sprawdza Kalkulator walut NBP w prawdziwej przeglądarce na lokalnym serwerze - przeliczenie, zaokrąglenia do grosza, kurs NBP po weekendzie i święcie, historię. Użyj po każdej zmianie w src/ (zwłaszcza convert, grosze, dates, kalendarz, nbp, money, ResultPanel, fields), przed otwarciem PR i gdy trzeba dowieść, że kalkulator liczy poprawnie.
 ---
 
 # Weryfikacja Kalkulatora walut
@@ -11,7 +11,7 @@ porównuje wynik z kwotami policzonymi poza aplikacją i zostawia dowody.
 **Tylko lokalnie.** Nie kieruj go na `kalkulator.apkownia.cloud` ani na serwer VPS.
 Przeglądarka przepuszcza wyłącznie własny adres i `api.nbp.pl`; każdy inny host kończy
 przebieg błędem. Scalenie do `main` wdraża aplikację na produkcję (`.github/workflows/ci.yml`),
-więc sama weryfikacja nigdy nie jest powodem, żeby scalać.
+chyba że zmienia tylko `.claude/**` i pliki `.md`. Weryfikacja nigdy nie jest powodem, żeby scalać.
 
 Wszystkie polecenia uruchamiaj z katalogu głównego repo.
 
@@ -52,14 +52,12 @@ node .claude/skills/verify-kalkulator-walut/verify.mjs drive zaokraglenia swieto
 | Przebieg | Co sprawdza | Opis |
 | --- | --- | --- |
 | `przeliczenie` | EUR → PLN, EUR → USD, VND z tabeli B, EUR → VND | [przeliczenie](features/przeliczenie.md) |
-| `zaokraglenia` | połówki grosza, zaokrąglenie złotych przed dzieleniem | [zaokraglenia](features/zaokraglenia.md) |
+| `zaokraglenia` | połówki grosza, zaokrąglenie złotych przed dzieleniem, odrzucenie kwoty z trzema miejscami | [zaokraglenia](features/zaokraglenia.md) |
 | `weekend` | sobota, niedziela, poniedziałek → kurs z piątku | [kurs-dnia-wolnego](features/kurs-dnia-wolnego.md) |
 | `swieto` | 11 listopada, Boże Narodzenie, tabela B po święcie | [kurs-dnia-wolnego](features/kurs-dnia-wolnego.md) |
 | `historia` | zapis, brak dubli, odświeżenie, usunięcie | [historia](features/historia.md) |
 
-Kod wyjścia: 0 — wszystko się zgadza, 1 — błąd, 2 — złe wywołanie. `ZNANY BŁĄD` to usterka
-aplikacji opisana w „Gotchas”: nie zmienia kodu wyjścia, dopóki istnieje. Po jej naprawie
-przebieg zgłosi błąd i trzeba zamienić `t.znanyBlad` na zwykłe sprawdzenie.
+Kod wyjścia: 0 — wszystko się zgadza, 1 — błąd, 2 — złe wywołanie.
 
 **Kursy.** Domyślnie pochodzą z `nbp-nagranie.json` — prawdziwych tabel NBP dla EUR, USD i VND.
 Pytanie spoza nagrania kończy przebieg błędem, zamiast udawać święto. Z siecią dodaj `--live`:
@@ -72,7 +70,7 @@ Skrypt wypisuje katalog dowodów, domyślnie `<katalog tymczasowy>/dowody-kalkul
 Zmienisz go zmienną `DOWODY`. W podkatalogu każdego przebiegu są:
 
 - `NN-*.png` i `NN-*.aria.txt` — zrzut i drzewo dostępności z formularzem i wynikiem naraz,
-- `wynik.json` — każde sprawdzenie z wartością oczekiwaną i otrzymaną, zapytania do NBP, znane błędy.
+- `wynik.json` — każde sprawdzenie z wartością oczekiwaną i otrzymaną oraz zapytania do NBP.
 
 Dowodem jest wartość z ekranu, nie zielone `npm test`. Oczekiwane kwoty licz poza aplikacją
 (np. `decimal` w Pythonie) i nie importuj niczego z `src/`. Otwórz przynajmniej jeden zrzut.

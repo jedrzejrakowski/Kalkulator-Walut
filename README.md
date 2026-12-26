@@ -64,8 +64,8 @@ cofa cel do złotego — przeliczenie waluty na samą siebie nie miałoby sensu.
 ## Kalendarz daty zdarzenia
 
 Rozwijany kalendarzyk jest własny, bo natywny nie wie nic o regule z art. 11a
-ust. 2: że sobota cofa kurs do piątku. Siatka niesie to wprost — dni wolne
-innym kolorem, przerywany pierścień na dniu, z którego pójdzie kurs, dni
+ust. 2: że sobota cofa kurs do piątku, a święto do dnia przed nim. Siatka niesie
+to wprost — weekendy i święta innym kolorem, przerywany pierścień na dniu, z którego pójdzie kurs, dni
 z przyszłości wygaszone, a pod spodem zdanie tłumaczące wybór.
 
 Pierścień i zdanie idą za dniem **pod kursorem**, nie za wyborem: skutek ma być
@@ -86,8 +86,18 @@ Zamiast odpytywać API dzień po dniu, aplikacja pobiera **zakres szesnastu dni*
 wymaganym dniem i bierze ostatnią ogłoszoną tabelę. Jedno zapytanie zamiast kilkunastu,
 a przy okazji poprawna obsługa świąt oraz tygodniowego rytmu tabeli B.
 
-Gdy kurs pochodzi z dnia wcześniejszego niż wymagany, aplikacja mówi o tym wprost i wyjaśnia
-dlaczego — święto albo tygodniowa tabela B.
+Wymagany dzień to ostatni dzień roboczy przed zdarzeniem: `src/domain/dates.ts` pomija weekendy
+i święta z ustawy o dniach wolnych od pracy, także ruchome, a Wigilię od 2025 r. Pominięte święta
+wymienia podpowiedź pod datą.
+
+Gdy kurs pochodzi z dnia wcześniejszego niż wymagany, aplikacja mówi o tym wprost, osobno dla
+każdej waluty — zwykle przez tygodniową tabelę B.
+
+## Zapis kwoty
+
+Kwota może mieć najwyżej dwa miejsca po przecinku. Dłuższej aplikacja nie zaokrągla ani nie
+przelicza, tylko prosi o poprawienie. Pojedyncza kropka oddziela tysiące, gdy stoi za nią
+dokładnie trzy cyfry, a przed nią od jednej do trzech (`1.234`); w innych miejscach jest dziesiętna.
 
 ## Układ
 
@@ -308,7 +318,7 @@ przeglądarka ──https──▶ Caddy ──▶ kontener kalkulator:8080 ─�
                                         └── wolumen kalkulator_stan (konta, klucz sesji)
 ```
 
-**Wdrażanie.** GitHub Actions po każdej zmianie na `main` buduje aplikację i
+**Wdrażanie.** GitHub Actions po każdej zmianie na `main` (poza samym `.claude/` i plikami `.md`) buduje aplikację i
 serwer, a potem wysyła je jako `deploy`: aplikację do `/srv/apps/kalkulator/`,
 serwer do `/srv/apps/kalkulator-serwer/`. Serwer sam zauważa podmianę swojego
 pliku i kończy pracę, a Docker uruchamia go od nowa — `deploy` nie potrzebuje
@@ -374,7 +384,7 @@ z własnym oknem, ikoną w menu Start i przejętym paskiem tytułu. Wymaga adres
 
 ```
 src/domain/     logika niezależna od interfejsu
-  dates.ts      daty kalendarzowe bez pułapki stref czasowych
+  dates.ts      daty kalendarzowe bez pułapki stref czasowych, święta
   nbp.ts        klient API: lista walut oraz kurs z przejściem A → B
   convert.ts    złożenie wyniku przeliczenia
   grosze.ts     dokładne mnożenie i dzielenie z zaokrągleniem do groszy

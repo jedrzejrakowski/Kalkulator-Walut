@@ -23,7 +23,7 @@ przeczytaj plik funkcji, której dotyczy zmiana.
 
 - Podaj przebieg, kod wyjścia i katalog dowodów.
 - Napisz, czy kursy były z nagrania, czy z `--live`.
-- Wymień każdy `ZNANY BŁĄD` z wyniku. Funkcji spoza mapy nie zgłaszaj jako sprawdzonej.
+- Funkcji spoza mapy nie zgłaszaj jako sprawdzonej.
 
 ## Feature entry contract
 

@@ -145,6 +145,7 @@ const wiersz = async (s, nazwa) =>
 const opisWiersza = async (s, nazwa) =>
   czysty(await wynik(s).getByRole('row', { name: nazwa }).getByRole('rowheader').innerText());
 const duzy = async (s) => czysty(await wynik(s).locator('.big-result__value').innerText());
+const podpowiedz = async (s) => czysty(await s.locator('.pole-daty .field-hint').innerText());
 const ostrzezenie = async (s) => czysty((await wynik(s).locator('.warning').allInnerTexts()).join(' '));
 
 async function wybierzWalute(s, etykieta, szukanie, fraza, kod) {
@@ -201,8 +202,8 @@ const PRZEBIEGI = {
     await policz(s, { kwota: '100' });
     await t.dowod('eur-na-vnd-dwie-tabele');
     t.rowne('EUR na VND', await duzy(s), '2 887 722,98 VND');
-    const uwaga = await ostrzezenie(s);
-    t.znanyBlad('ostrzeżenie wskazuje starszą tabelę VND', uwaga.includes('10.11.2026'), uwaga);
+    t.rowne('ostrzeżenie dotyczy tylko VND', await ostrzezenie(s),
+      'Tabela B jest ogłaszana raz w tygodniu, zwykle w środy. Ostatni kurs VND do 17.11.2026 włącznie pochodzi z 10.11.2026 i to on obowiązuje.');
   },
 
   async zaokraglenia(s, t) {
@@ -220,13 +221,22 @@ const PRZEBIEGI = {
     await t.dowod('zaokraglenie-przed-dzieleniem');
     t.rowne('złote zaokrąglone przed dzieleniem', await wiersz(s, /^Wartość w złotych/), '4,62 zł');
     t.rowne('1,05 EUR na USD', await duzy(s), '1,15 USD');
-    // Trzecie miejsce po przecinku: ekran pokazuje 10,01, a liczy z 10,005.
+    // Trzecie miejsce po przecinku: komunikat zamiast cichego zaokrąglenia.
     await cel(s, 'PLN', 'PLN');
-    await policz(s, { kwota: '10,005' });
+    const pole = s.getByLabel('Kwota w walucie obcej');
+    const przycisk = s.getByRole('button', { name: 'Przelicz na złote', exact: true });
+    for (const kwota of ['10,005', '1234.567']) {
+      await pole.fill(kwota);
+      await pole.blur();
+      t.zawiera(`${kwota}: komunikat`, czysty((await s.locator('.kol-formularz').getByRole('alert').allInnerTexts()).join(' ')),
+        'Kwota ma więcej niż dwa miejsca po przecinku.');
+      t.rowne(`${kwota}: wpis bez zmian`, await pole.inputValue(), kwota);
+      t.rowne(`${kwota}: nie da się przeliczyć`, await przycisk.isDisabled(), true);
+    }
     await t.dowod('kwota-z-trzema-miejscami');
-    const pokazana = czysty(await wynik(s).locator('.big-result__label').innerText());
-    const zPokazanej = { 'za 10,01 EUR': '44,08 zł', 'za 10,005 EUR': '44,05 zł' }[pokazana];
-    t.znanyBlad('wynik zgadza się z kwotą pokazaną na ekranie', (await duzy(s)) === zPokazanej, `${await duzy(s)} ${pokazana}`);
+    t.rowne('na ekranie zostaje poprzedni wynik', await duzy(s), '1,15 USD');
+    await policz(s, { kwota: '10,01' });
+    t.rowne('po poprawieniu 10,01 EUR × 4,4032', await duzy(s), '44,08 zł');
   },
 
   async weekend(s, t) {
@@ -251,21 +261,32 @@ const PRZEBIEGI = {
   },
 
   async swieto(s, t) {
-    // Środa 11.11: NBP nie ogłosił tabeli, więc kurs jest z wtorku.
+    // Środa 11.11 to święto, więc wymagany jest kurs z wtorku.
     await policz(s, { kwota: '1234,56', data: '2026-11-12' });
     await t.dowod('po-11-listopada');
     t.rowne('11.11: wynik', await duzy(s), '5419,10 zł');
     t.zawiera('11.11: tabela', await opisWiersza(s, /^Kurs EUR/), '219/A/NBP/2026 tabela z 10.11.2026');
-    t.rowne('11.11: wymagany dzień', await wiersz(s, /^Wymagany dzień kursu/), '11.11.2026');
-    t.rowne('11.11: ostrzeżenie', await ostrzezenie(s),
-      'W dniu 11.11.2026 NBP nie ogłosił tabeli — prawdopodobnie było to święto. Zastosowano kurs z 10.11.2026.');
+    t.rowne('11.11: wymagany dzień', await wiersz(s, /^Wymagany dzień kursu/), '10.11.2026');
+    t.rowne('11.11: podpowiedź pod datą', await podpowiedz(s),
+      'Kurs zostanie pobrany z 10.11.2026 lub z ostatniej wcześniejszej tabeli. Pominięto święto: 11.11.2026.');
+    t.rowne('11.11: bez ostrzeżenia', await ostrzezenie(s), '');
+    await s.getByRole('button', { name: 'Otwórz kalendarz' }).click();
+    const kalendarz = s.getByRole('dialog', { name: 'Wybór daty zdarzenia' });
+    await kalendarz.getByRole('button', { name: '12.11.2026', exact: true }).hover();
+    await t.dowod('kalendarz-ze-swietem');
+    t.rowne('11.11: stopka kalendarza', czysty(await kalendarz.locator('.kalendarz__stopka').innerText()),
+      'Zdarzenie 12.11.2026 wypada w czwartek — kurs pójdzie z 10.11.2026, ostatniego dnia roboczego przed nim.');
+    await s.keyboard.press('Escape');
 
-    // Święta i weekend razem: 24, 25 i 26 grudnia 2025 bez tabel, potem sobota i niedziela.
+    // Święta i weekend razem: 24, 25 i 26 grudnia 2025, potem sobota i niedziela.
     await policz(s, { data: '2025-12-29' });
     await t.dowod('po-bozym-narodzeniu');
     t.rowne('Boże Narodzenie: wynik', await duzy(s), '5218,98 zł');
     t.zawiera('Boże Narodzenie: tabela', await opisWiersza(s, /^Kurs EUR/), '248/A/NBP/2025 tabela z 23.12.2025');
-    t.zawiera('Boże Narodzenie: ostrzeżenie', await ostrzezenie(s), 'W dniu 26.12.2025 NBP nie ogłosił tabeli');
+    t.rowne('Boże Narodzenie: wymagany dzień', await wiersz(s, /^Wymagany dzień kursu/), '23.12.2025');
+    t.rowne('Boże Narodzenie: podpowiedź pod datą', await podpowiedz(s),
+      'Kurs zostanie pobrany z 23.12.2025 lub z ostatniej wcześniejszej tabeli. Pominięto święta: 24.12.2025, 25.12.2025, 26.12.2025.');
+    t.rowne('Boże Narodzenie: bez ostrzeżenia', await ostrzezenie(s), '');
 
     // Tabela B w tygodniu ze świętem w środę wyszła we wtorek.
     await zrodlo(s, 'VND', 'VND');
@@ -273,7 +294,7 @@ const PRZEBIEGI = {
     await t.dowod('tabela-b-po-swiecie');
     t.rowne('tabela B: wynik', await duzy(s), '381,20 zł');
     t.zawiera('tabela B: numer', await opisWiersza(s, /^Kurs VND/), '045/B/NBP/2026 tabela z 10.11.2026');
-    t.zawiera('tabela B: ostrzeżenie', await ostrzezenie(s), 'Najbliższy kurs poprzedzający 12.11.2026 pochodzi z 10.11.2026');
+    t.zawiera('tabela B: ostrzeżenie', await ostrzezenie(s), 'Ostatni kurs VND do 12.11.2026 włącznie pochodzi z 10.11.2026');
   },
 
   async historia(s, t) {
@@ -301,7 +322,7 @@ const PRZEBIEGI = {
 /* ---------- polecenia ---------- */
 
 async function przebieg(srodowisko, nazwa, katalog) {
-  const zapis = { przebieg: nazwa, sprawdzenia: [], znaneBledy: [], zapytania: [], klopoty: [] };
+  const zapis = { przebieg: nazwa, sprawdzenia: [], zapytania: [], klopoty: [] };
   const dir = path.join(katalog, nazwa);
   mkdirSync(dir, { recursive: true });
   let strona;
@@ -313,13 +334,6 @@ async function przebieg(srodowisko, nazwa, katalog) {
   const t = {
     rowne: (opis, jest, ma) => wpisz(opis, jest === ma, jest, ma),
     zawiera: (opis, jest, ma) => wpisz(opis, jest.includes(ma), jest, ma),
-    // Błąd aplikacji już zgłoszony: nie psuje wyniku, ale jego naprawa tak —
-    // wtedy zamień to na t.rowne albo t.zawiera i usuń wpis z „Gotchas".
-    znanyBlad: (opis, naprawiony, jest) => {
-      if (naprawiony) return wpisz(`${opis} (znany błąd zniknął)`, false, jest, 'zwykłe sprawdzenie zamiast t.znanyBlad');
-      zapis.znaneBledy.push({ opis, jest });
-      console.log(`  ZNANY BŁĄD ${opis}: ${jest}`);
-    },
     dowod: async (co) => {
       const plik = path.join(dir, `${String((nr += 1)).padStart(2, '0')}-${co}`);
       await strona.screenshot({ path: `${plik}.png`, fullPage: true });
