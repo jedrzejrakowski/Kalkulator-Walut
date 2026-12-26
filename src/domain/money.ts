@@ -53,22 +53,36 @@ export function formatKurs(kurs: number): string {
 }
 
 /**
- * Parsuje kwotę wpisaną ręcznie, w zapisie polskim i angielskim.
+ * Kwota wpisana ręcznie jako zapis z kropką dziesiętną, w zapisie polskim i angielskim.
  *
  * Przecinek jest separatorem dziesiętnym, a kropka i spacja separatorami
- * tysięcy. Wyjątkiem jest pojedyncza kropka przed najwyżej dwiema cyframi
- * przy braku przecinka — tak kwoty wpisuje się na klawiaturze numerycznej
- * i tak wyglądają po skopiowaniu z systemów anglojęzycznych, więc "80775.00"
- * to osiemdziesiąt tysięcy, a nie osiem milionów.
+ * tysięcy. Pojedyncza kropka bez przecinka bywa jednak dziesiętna — tak kwoty
+ * wpisuje się na klawiaturze numerycznej i tak wyglądają po skopiowaniu
+ * z systemów anglojęzycznych, więc "80775.00" to osiemdziesiąt tysięcy, a nie
+ * osiem milionów. Tysiące oddziela tylko wtedy, gdy stoi za nią dokładnie
+ * trzy cyfry, a przed nią od jednej do trzech bez zera na początku: "1.234".
+ */
+function znormalizuj(raw: string): string {
+  const trimmed = raw.replace(/[\s\u00a0]/g, '');
+  if (trimmed.includes(',')) return trimmed.replace(/\./g, '').replace(',', '.');
+  const dziesietna = /^\d*\.\d+$/.test(trimmed) && !/^[1-9]\d{0,2}\.\d{3}$/.test(trimmed);
+  return dziesietna ? trimmed : trimmed.replace(/\./g, '');
+}
+
+/** Czy wpisana kwota ma więcej niż dwa miejsca po przecinku. */
+export function zaDuzoMiejsc(raw: string): boolean {
+  return /^\d*\.\d{3,}$/.test(znormalizuj(raw));
+}
+
+/**
+ * Parsuje kwotę wpisaną ręcznie; zero oznacza, że nie ma czego przeliczać.
+ *
+ * Kwoty z ułamkiem grosza nie zaokrąglamy po cichu: ekran pokazywał wtedy
+ * 10,01, a liczyło się 10,005. O takim wpisie mówi `zaDuzoMiejsc`.
  */
 export function parseAmount(raw: string): number {
-  const trimmed = raw.replace(/[\s\u00a0]/g, '');
-  const normalized = trimmed.includes(',')
-    ? trimmed.replace(/\./g, '').replace(',', '.')
-    : /^\d*\.\d{1,2}$/.test(trimmed)
-      ? trimmed
-      : trimmed.replace(/\./g, '');
-  const value = Number(normalized);
+  if (zaDuzoMiejsc(raw)) return 0;
+  const value = Number(znormalizuj(raw));
   return Number.isFinite(value) && value >= 0 ? value : 0;
 }
 
