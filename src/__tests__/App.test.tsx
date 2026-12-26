@@ -195,3 +195,17 @@ describe('wynik po zmianie danych', () => {
     expect(nieaktualny()).toBe(true);
   });
 });
+
+describe('rytm tabeli B', () => {
+  it('pod walutą i nad jej listą jest „zwykle w środy”, bo święto przesuwa tabelę', () => {
+    wybierz('KWD');
+    const waluta = () => ramka.querySelector('.kol-formularz .combo')!.parentElement!;
+    expect(waluta().textContent).toContain('Kurs KWD pochodzi z tabeli B, ogłaszanej raz w tygodniu, zwykle w środy.');
+
+    act(() => waluta().querySelector<HTMLButtonElement>('.combo__pole')!.click());
+    const tabelaB = [...waluta().querySelectorAll<HTMLButtonElement>('.segmented button')].find((b) => b.textContent!.startsWith('Tabela B'))!;
+    act(() => tabelaB.click());
+    expect(waluta().textContent).toContain('ogłaszana raz w tygodniu, zwykle w środy');
+    expect(tabelaB.title).toContain('zwykle w środy');
+  });
+});

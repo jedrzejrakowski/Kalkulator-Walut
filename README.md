@@ -9,7 +9,7 @@ o PIT, art. 15 ust. 1 ustawy o CIT oraz art. 31a ust. 1 ustawy o VAT.
 | Tabela | Co zawiera | Kiedy ogłaszana |
 | --- | --- | --- |
 | A | waluty wymienialne | każdy dzień roboczy |
-| B | pozostałe, w tym rynki wschodzące | raz w tygodniu, w środy |
+| B | pozostałe, w tym rynki wschodzące | raz w tygodniu, zwykle w środy |
 
 Aplikacja pyta najpierw o tabelę A, a gdy NBP nie ogłasza tam danej waluty — o tabelę B.
 Dzięki temu działa również dla walut azjatyckich, których w tabeli A nie ma.
@@ -51,7 +51,7 @@ który po ustawieniu rzadko się zmienia.
 Nad wyszukiwarką waluty źródłowej stoi podział na tabele, bo zawęża inaczej niż
 ona — po rytmie ogłaszania, a nie po nazwie. Dla księgowego to rozróżnienie
 istotne: kurs z tabeli B bywa starszy od wymaganego dnia, bo NBP ogłasza ją
-w środy. Po wyborze pole mówi wprost, z której tabeli pochodzi kurs.
+zwykle w środy. Po wyborze pole mówi wprost, z której tabeli pochodzi kurs.
 
 Wspólny jest cały mechanizm pola — `src/components/PoleWaluty.tsx` — bo oba
 różnią się tylko zawartością listy i tym, co stoi nad wyszukiwarką. Samo szukanie

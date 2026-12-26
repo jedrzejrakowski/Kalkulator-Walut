@@ -7,13 +7,13 @@ type Filtr = Tabela | 'wszystkie';
 const OPIS: Record<Filtr, string> = {
   wszystkie: 'Obie tabele razem',
   A: 'Tabela A — waluty wymienialne, ogłaszana w każdy dzień roboczy',
-  B: 'Tabela B — pozostałe waluty, ogłaszana raz w tygodniu, w środy',
+  B: 'Tabela B — pozostałe waluty, ogłaszana raz w tygodniu, zwykle w środy',
 };
 
 /** Rytm ogłaszania tabeli — to on decyduje, czy kurs będzie z wymaganego dnia. */
 const RYTM: Record<Tabela, string> = {
   A: 'tabeli A, ogłaszanej w każdy dzień roboczy',
-  B: 'tabeli B, ogłaszanej raz w tygodniu, w środy',
+  B: 'tabeli B, ogłaszanej raz w tygodniu, zwykle w środy',
 };
 
 interface Props {
@@ -27,7 +27,8 @@ interface Props {
  *
  * Podział na tabele stoi nad wyszukiwarką, bo zawęża inaczej niż ona — po
  * rytmie ogłaszania, a nie po nazwie. Dla księgowego to rozróżnienie istotne:
- * kurs z tabeli B bywa starszy od wymaganego dnia, bo NBP ogłasza ją w środy.
+ * kurs z tabeli B bywa starszy od wymaganego dnia, bo NBP ogłasza ją
+ * raz w tygodniu, zwykle w środy.
  */
 export function CurrencyPicker({ waluty, wybrany, onWybor }: Props) {
   const [filtr, setFiltr] = useState<Filtr>('wszystkie');

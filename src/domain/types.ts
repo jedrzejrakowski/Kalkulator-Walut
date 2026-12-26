@@ -1,6 +1,6 @@
 import type { DataIso } from './dates';
 
-/** Tabela kursów NBP. A jest ogłaszana w każdy dzień roboczy, B tylko w środy. */
+/** Tabela kursów NBP. A jest ogłaszana w każdy dzień roboczy, B raz w tygodniu, zwykle w środy. */
 export type Tabela = 'A' | 'B';
 
 export interface Waluta {
