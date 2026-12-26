@@ -28,6 +28,7 @@ Polecenie: `node .claude/skills/verify-kalkulator-walut/verify.mjs drive nieaktu
 
 ## Gotchas
 
+- Krycie wyniku ma zostać między 0,6 a 0,7: niżej kwota jest nieczytelna, wyżej wygląda na aktualną.
 - Wykres kursu się nie wyszarza. Opisuje walutę z ostatniego przeliczenia i ma ją w tytule.
 - Kwota niepoprawna, na przykład `10,005` EUR, też jest zmianą: widać wtedy i komunikat przy polu, i uwagę nad wynikiem.
 - Uwaga ma rolę `status`, a błąd pobierania kursu w tej samej kolumnie `alert`.

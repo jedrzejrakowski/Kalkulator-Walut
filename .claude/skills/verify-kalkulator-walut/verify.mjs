@@ -88,7 +88,8 @@ async function uruchom() {
       server: { host: '127.0.0.1', port: 5199, hmr: false },
     });
     await serwer.listen();
-    przegladarka = await chromium.launch();
+    // Paski przewijania jak w Windows: ich pojawienie się zwęża stronę i może przesunąć pola.
+    przegladarka = await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'] });
     return { adres: `http://127.0.0.1:${serwer.httpServer.address().port}`, przegladarka, zamknij };
   } catch (e) {
     await zamknij();
@@ -97,10 +98,11 @@ async function uruchom() {
 }
 
 /** Czysta karta: pusta historia, polska strefa, żadnego ruchu poza localhost i NBP. */
-async function nowaKarta({ adres, przegladarka }, zapis) {
+async function nowaKarta({ adres, przegladarka }, zapis, opcje = {}) {
   const kontekst = await przegladarka.newContext({
     locale: 'pl-PL', timezoneId: 'Europe/Warsaw', serviceWorkers: 'block',
     viewport: { width: 1440, height: 1000 }, permissions: ['clipboard-read', 'clipboard-write'],
+    ...opcje,
   });
   await kontekst.clock.install({ time: new Date(DZIS) });
   await kontekst.route('**/*', async (trasa) => {
@@ -356,6 +358,104 @@ const PRZEBIEGI = {
       /<c r="C7"[^>]*><v>10\.005<\/v>/.test(excel) && excel.includes('formatCode="#,##0.000"'), true);
   },
 
+  async telefon(_, t) {
+    const telefon = (width, height, reszta) => t.karta({ viewport: { width, height }, isMobile: true, hasTouch: true, ...reszta });
+    // Zapisuje kolejne położenia strony: skok to jedno, animacja — wiele.
+    const sledz = (s) => s.evaluate(() => {
+      window.polozenia = [];
+      addEventListener('scroll', () => window.polozenia.push(Math.round(scrollY)));
+    });
+    const poPrzewinieciu = async (s) => {
+      let y = -1;
+      for (let teraz = 0; teraz !== y; ) {
+        y = teraz;
+        await new Promise((r) => { setTimeout(r, 300); });
+        teraz = await s.evaluate(() => Math.round(scrollY));
+      }
+      return s.evaluate(() => new Set(window.polozenia).size);
+    };
+    const naEkranie = (s, co) => wynik(s).locator(co).evaluate((e) => {
+      const r = e.getBoundingClientRect();
+      return r.top >= 0 && r.bottom <= innerHeight;
+    });
+    const dane = { kwota: '1234,56', data: '2026-11-18' };
+
+    let s = await telefon(390, 844);
+    await sledz(s);
+    await policz(s, dane);
+    const kroki = await poPrzewinieciu(s);
+    await t.dowod('wynik-390', false);
+    t.rowne('390×844: wynik widoczny po przeliczeniu', await naEkranie(s, '.big-result'), true);
+    t.rowne('przewinięcie jest płynne', kroki > 1, true);
+
+    s = await telefon(390, 844, { reducedMotion: 'reduce' });
+    await sledz(s);
+    await policz(s, dane);
+    const skoki = await poPrzewinieciu(s);
+    t.rowne('ograniczone animacje: wynik widoczny', await naEkranie(s, '.big-result'), true);
+    t.rowne('ograniczone animacje: jeden skok', skoki, 1);
+
+    s = await telefon(390, 844);
+    await sledz(s);
+    // Awaria sieci dopiero po wczytaniu listy walut.
+    await s.route('https://api.nbp.pl/**', (trasa) => trasa.abort());
+    await s.getByLabel('Kwota w walucie obcej').fill('10');
+    await s.getByRole('button', { name: 'Przelicz na złote', exact: true }).click();
+    await wynik(s).getByRole('alert').waitFor();
+    await poPrzewinieciu(s);
+    await t.dowod('blad-390', false);
+    t.rowne('390×844: błąd pobierania kursu widoczny', await naEkranie(s, '[role="alert"]'), true);
+
+    s = await telefon(390, 1500);
+    await sledz(s);
+    await policz(s, dane);
+    await poPrzewinieciu(s);
+    t.rowne('wynik już widoczny: strona stoi w miejscu', await s.evaluate(() => scrollY), 0);
+
+    for (const szerokosc of [390, 360]) {
+      s = await telefon(szerokosc, 800);
+      await policz(s, dane);
+      await s.getByRole('button', { name: /^Historia/ }).click();
+      await t.dowod(`historia-${szerokosc}`);
+      const poza = await s.evaluate(() => {
+        const karta = document.querySelector('.kol-historia');
+        const prawa = karta.getBoundingClientRect().right - parseFloat(getComputedStyle(karta).paddingRight);
+        return [...karta.querySelectorAll('select, input, button')]
+          .filter((e) => e.offsetParent && e.getBoundingClientRect().right > prawa + 0.5)
+          .map((e) => `${e.localName} +${Math.round(e.getBoundingClientRect().right - prawa)} px`).join(', ');
+      });
+      t.rowne(`${szerokosc} px: nic w historii nie wystaje`, poza, '');
+      t.rowne(`${szerokosc} px: strona nie szersza niż ekran`, await s.evaluate(() => document.documentElement.scrollWidth), szerokosc);
+    }
+  },
+
+  async uklad(_, t) {
+    // Trzy kolumny na laptopie i monitorze, dwie w węższym oknie.
+    for (const [width, height] of [[1366, 768], [1920, 1080], [1000, 800]]) {
+      const okno = `${width}×${height}`;
+      const s = await t.karta({ viewport: { width, height } });
+      const kwota = s.getByLabel('Kwota w walucie obcej');
+      const data = s.getByLabel('Data zdarzenia gospodarczego');
+      const przycisk = s.getByRole('button', { name: 'Przelicz na złote', exact: true });
+      const polozenia = async () => (await Promise.all([kwota, data, przycisk].map((e) => e.boundingBox())))
+        .map((b) => `${Math.round(b.x)},${Math.round(b.y)}`).join(' ');
+
+      await kwota.fill('1234,56');
+      await data.fill('2026-11-18');
+      const przed = await polozenia();
+      await t.dowod(`${width}-przed`, false);
+      await policz(s, {});
+      await t.dowod(`${width}-po`, false);
+      t.rowne(`${okno}: pola i przycisk po przeliczeniu`, await polozenia(), przed);
+      t.rowne(`${okno}: strona się nie przewinęła`, await s.evaluate(() => scrollY), 0);
+      await kwota.fill('25');
+      await wynik(s).getByRole('status').waitFor();
+      t.rowne(`${okno}: pola i przycisk przy uwadze o zmianie`, await polozenia(), przed);
+      const dol = await przycisk.boundingBox();
+      t.rowne(`${okno}: cały przycisk na ekranie`, dol.y + dol.height <= height, true);
+    }
+  },
+
   async nieaktualny(s, t) {
     const UWAGA = 'Dane się zmieniły, przelicz ponownie';
     const uwaga = async () => czysty((await wynik(s).getByRole('status').allInnerTexts()).join(' '));
@@ -363,7 +463,9 @@ const PRZEBIEGI = {
     const krycie = () => wynik(s).locator('.big-result').evaluate((e) => getComputedStyle(e).opacity);
     const stary = async (co) => {
       t.rowne(`${co}: uwaga`, await uwaga(), UWAGA);
-      t.rowne(`${co}: wynik wyszarzony`, Number(await krycie()) < 0.6, true);
+      // Poniżej 0,6 kwota w motywie jasnym ma kontrast gorszy niż 4,5:1, powyżej 0,7 wygląda na aktualną.
+      const k = Number(await krycie());
+      t.rowne(`${co}: wynik wyszarzony, ale czytelny (${k})`, k >= 0.6 && k <= 0.7, true);
       t.rowne(`${co}: kwota bez zmian`, await duzy(s), '44,03 zł');
     };
     const zwykly = async (co) => t.rowne(`${co}: zwykły wynik`, `${await uwaga()}${await krycie()}`, '1');
@@ -461,10 +563,16 @@ async function przebieg(srodowisko, nazwa, katalog) {
   const t = {
     rowne: (opis, jest, ma) => wpisz(opis, jest === ma, jest, ma),
     zawiera: (opis, jest, ma) => wpisz(opis, jest.includes(ma), jest, ma),
+    /** Nowa czysta karta o innym ekranie albo ustawieniach; kolejne dowody są z niej. */
+    karta: async (opcje) => {
+      await strona.context().close();
+      strona = await nowaKarta(srodowisko, zapis, opcje);
+      return strona;
+    },
     plik: (nazwa) => path.join(dir, nazwa),
-    dowod: async (co) => {
+    dowod: async (co, cala = true) => {
       const plik = path.join(dir, `${String((nr += 1)).padStart(2, '0')}-${co}`);
-      await strona.screenshot({ path: `${plik}.png`, fullPage: true });
+      await strona.screenshot({ path: `${plik}.png`, fullPage: cala });
       writeFileSync(`${plik}.aria.txt`, await strona.locator('body').ariaSnapshot());
     },
   };
