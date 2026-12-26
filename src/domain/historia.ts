@@ -80,6 +80,18 @@ export function usun(historia: Wpis[], id: number): Wpis[] {
   return historia.filter((w) => w.id !== id);
 }
 
+/**
+ * Cofa usunięcie: wpis wraca przed `nastepny`, czyli wpis, który stał za nim.
+ *
+ * Sąsiad, a nie numer wiersza, bo w międzyczasie na czele mogły przybyć nowe
+ * przeliczenia. Bez sąsiada wpis był ostatni i wraca na koniec.
+ */
+export function przywroc(historia: Wpis[], wpis: Wpis, nastepny: number | null): Wpis[] {
+  const i = historia.findIndex((w) => w.id === nastepny);
+  const miejsce = i === -1 ? historia.length : i;
+  return [...historia.slice(0, miejsce), wpis, ...historia.slice(miejsce)].slice(0, LIMIT);
+}
+
 /** Czy obiekt z pamięci ma kształt, na którym da się polegać. */
 function poprawny(kandydat: unknown): kandydat is Wpis {
   if (typeof kandydat !== 'object' || kandydat === null) return false;

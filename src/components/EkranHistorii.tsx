@@ -107,7 +107,7 @@ export function EkranHistorii({ historia, onUsun, onWyczysc, onPowrot }: Props) 
   return (
     <section className="card kol-historia">
       <div className="historia__belka">
-        <h2>Historia przeliczeń</h2>
+        <h2 tabIndex={-1}>Historia przeliczeń</h2>
         {historia.length > 0 ? (
           pytamOCzyszczenie ? (
             <span className="historia__pytanie">
@@ -288,7 +288,7 @@ export function EkranHistorii({ historia, onUsun, onWyczysc, onPowrot }: Props) 
                   const { przeliczenie: p } = w;
                   const cel = p.kursDocelowy;
                   return (
-                    <tr key={w.id}>
+                    <tr key={w.id} data-wpis={w.id}>
                       <td className="historia__data" data-etykieta="Zdarzenie">
                         <span className="historia__wartosc">{poPolsku(p.dataZdarzenia)}</span>
                       </td>
