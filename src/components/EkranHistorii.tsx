@@ -4,9 +4,10 @@ import { TYP_XLSX, plikXlsx } from '../domain/xlsx';
 import {
   TYTUL_DOMYSLNY, kolejnoscZestawienia, nazwaPliku, zestawienie,
 } from '../domain/zestawienie';
+import { PrzyciskKopiuj } from './PrzyciskKopiuj';
 import { ZestawienieDruk, drukujZestawienie } from './ZestawienieDruk';
 import {
-  LIMIT, UKLAD_DOMYSLNY, czyZmieniony, opisDoSchowka, ulozHistorie, uzyteWaluty,
+  LIMIT, UKLAD_DOMYSLNY, czyZmieniony, ulozHistorie, uzyteWaluty,
   type Klucz, type Uklad, type Wpis,
 } from '../domain/historia';
 import { formatAmount, formatKurs, formatPln } from '../domain/money';
@@ -33,7 +34,6 @@ export function EkranHistorii({ historia, onUsun, onWyczysc, onPowrot }: Props) 
   // Potwierdzenie przy czyszczeniu całości: pojedynczy wpis da się odtworzyć
   // jednym przeliczeniem, całej historii już nie.
   const [pytamOCzyszczenie, setPytamOCzyszczenie] = useState(false);
-  const [skopiowany, setSkopiowany] = useState<number | null>(null);
   const [uklad, setUklad] = useState<Uklad>(UKLAD_DOMYSLNY);
   const [tytul, setTytul] = useState('');
   const [poziomo, setPoziomo] = useState(czytajOrientacje);
@@ -104,22 +104,10 @@ export function EkranHistorii({ historia, onUsun, onWyczysc, onPowrot }: Props) 
     );
   }
 
-  async function kopiuj(wpis: Wpis) {
-    try {
-      await navigator.clipboard.writeText(opisDoSchowka(wpis.przeliczenie));
-      setSkopiowany(wpis.id);
-      window.setTimeout(() => setSkopiowany((n) => (n === wpis.id ? null : n)), 2000);
-    } catch {
-      // Schowek bywa zablokowany przez politykę przeglądarki — tekst zostaje
-      // widoczny w wierszu, więc da się go zaznaczyć ręcznie.
-      setSkopiowany(null);
-    }
-  }
-
   return (
     <section className="card kol-historia">
       <div className="historia__belka">
-        <h2>Historia przeliczeń</h2>
+        <h2 tabIndex={-1}>Historia przeliczeń</h2>
         {historia.length > 0 ? (
           pytamOCzyszczenie ? (
             <span className="historia__pytanie">
@@ -300,7 +288,7 @@ export function EkranHistorii({ historia, onUsun, onWyczysc, onPowrot }: Props) 
                   const { przeliczenie: p } = w;
                   const cel = p.kursDocelowy;
                   return (
-                    <tr key={w.id}>
+                    <tr key={w.id} data-wpis={w.id}>
                       <td className="historia__data" data-etykieta="Zdarzenie">
                         <span className="historia__wartosc">{poPolsku(p.dataZdarzenia)}</span>
                       </td>
@@ -342,22 +330,17 @@ export function EkranHistorii({ historia, onUsun, onWyczysc, onPowrot }: Props) 
                         </span>
                       </td>
                       <td className="historia__prawa">
-                        <button
-                          type="button"
-                          className="link"
-                          onClick={() => void kopiuj(w)}
-                          title="Kopiuje opis gotowy do wklejenia na dowód"
-                        >
-                          {skopiowany === w.id ? 'Skopiowano' : 'Kopiuj opis'}
-                        </button>
-                        <button
-                          type="button"
-                          className="link link--ostrzegawczy"
-                          onClick={() => onUsun(w.id)}
-                          aria-label={`Usuń przeliczenie z ${poPolsku(p.dataZdarzenia)}`}
-                        >
-                          Usuń
-                        </button>
+                        <div className="historia__akcje">
+                          <PrzyciskKopiuj przeliczenie={p} className="link" />
+                          <button
+                            type="button"
+                            className="link link--ostrzegawczy"
+                            onClick={() => onUsun(w.id)}
+                            aria-label={`Usuń przeliczenie z ${poPolsku(p.dataZdarzenia)}`}
+                          >
+                            Usuń
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );

@@ -1,6 +1,6 @@
 ---
 name: verify-kalkulator-walut
-description: Sprawdza Kalkulator walut NBP w prawdziwej przeglądarce na lokalnym serwerze - przeliczenie, zaokrąglenia do grosza, waluty z trzema miejscami po przecinku, kurs NBP po weekendzie i święcie, historię, panel wyniku i jego wyszarzanie po zmianie danych, układ na telefonie i komputerze. Użyj po każdej zmianie w src/ (zwłaszcza App, convert, grosze, dates, kalendarz, nbp, money, ResultPanel, fields, index.css), przed otwarciem PR i gdy trzeba dowieść, że kalkulator liczy poprawnie.
+description: Sprawdza Kalkulator walut NBP w prawdziwej przeglądarce na lokalnym serwerze - przeliczenie, zaokrąglenia do grosza, waluty z trzema miejscami po przecinku, kurs NBP po weekendzie i święcie, historię, panel wyniku i jego wyszarzanie po zmianie danych, układ na telefonie i komputerze, kopiowanie opisu i cofanie usunięcia. Użyj po każdej zmianie w src/ (zwłaszcza App, convert, grosze, dates, kalendarz, nbp, money, ResultPanel, fields, index.css), przed otwarciem PR i gdy trzeba dowieść, że kalkulator liczy poprawnie.
 ---
 
 # Weryfikacja Kalkulatora walut
@@ -60,6 +60,8 @@ node .claude/skills/verify-kalkulator-walut/verify.mjs drive zaokraglenia swieto
 | `telefon` | wynik i błąd widoczne po przeliczeniu, filtry historii w karcie | [uklad](features/uklad.md) |
 | `uklad` | pola i przycisk w stałym miejscu na 1366, 1920 i 1000 px | [uklad](features/uklad.md) |
 | `panel` | wskazówka o różnicach kursowych, odstęp nad „Podstawą prawną” | [przeliczenie](features/przeliczenie.md) |
+| `kopiowanie` | „Kopiuj opis” przy wyniku i w historii, odmowa przeglądarki, kwota do ksiąg | [kopiowanie](features/kopiowanie.md) |
+| `cofanie` | „Usunięto. Cofnij”: telefon, klawiatura, kolejność, czas | [historia](features/historia.md) |
 | `historia` | zapis, brak dubli, odświeżenie, usunięcie | [historia](features/historia.md) |
 
 Kod wyjścia: 0 — wszystko się zgadza, 1 — błąd, 2 — złe wywołanie.

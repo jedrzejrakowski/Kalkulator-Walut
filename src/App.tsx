@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { CurrencyPicker } from './components/CurrencyPicker';
 import { Logo } from './components/Logo';
 import { EkranHistorii } from './components/EkranHistorii';
@@ -9,6 +10,7 @@ import { PanelUstawien } from './components/PanelUstawien';
 import { PasekNawigacji, type Ekran } from './components/PasekNawigacji';
 import { NumberField } from './components/fields';
 import { PoleDaty } from './components/PoleDaty';
+import { KomunikatCofnij } from './components/KomunikatCofnij';
 import { KartaWykresu } from './components/KartaWykresu';
 import { ResultPanel } from './components/ResultPanel';
 import { WalutaDocelowa } from './components/WalutaDocelowa';
@@ -57,6 +59,10 @@ export default function App() {
     historiaDomena.przejmijWspolna(login);
     return historiaDomena.wczytaj(kluczHistorii);
   });
+
+  // Ostatnio usunięty wpis i ten, który stał za nim — dopóki można cofnąć.
+  const [usuniety, setUsuniety] = useState<{ wpis: historiaDomena.Wpis; nastepny: number | null } | null>(null);
+  const chwilaUsuniecia = useRef(-Infinity);
 
   const doLogowania = useCallback(() => window.location.assign('/logowanie.html'), []);
 
@@ -150,6 +156,12 @@ export default function App() {
   }
 
   function usunZHistorii(id: number) {
+    // Po usunięciu następny wiersz podjeżdża pod kursor, więc podwójne kliknięcie
+    // kasowało dwa wpisy, a cofnąć dało się tylko drugi.
+    if (performance.now() - chwilaUsuniecia.current < 500) return;
+    chwilaUsuniecia.current = performance.now();
+    const i = historia.findIndex((w) => w.id === id);
+    if (historia[i]) setUsuniety({ wpis: historia[i], nastepny: historia[i + 1]?.id ?? null });
     setHistoria((poprzednia) => {
       const nowa = historiaDomena.usun(poprzednia, id);
       historiaDomena.zapisz(nowa, kluczHistorii);
@@ -157,7 +169,26 @@ export default function App() {
     });
   }
 
+  function cofnijUsuniecie() {
+    if (!usuniety) return;
+    const { wpis, nastepny } = usuniety;
+    chwilaUsuniecia.current = -Infinity;
+    // Od razu, żeby fokus miał już wiersz, na który wraca.
+    flushSync(() => {
+      setHistoria((poprzednia) => {
+        const nowa = historiaDomena.przywroc(poprzednia, wpis, nastepny);
+        historiaDomena.zapisz(nowa, kluczHistorii);
+        return nowa;
+      });
+      setUsuniety(null);
+    });
+    // Wiersza może nie być, gdy ukrywa go filtr — wtedy fokus bierze nagłówek.
+    (document.querySelector<HTMLElement>(`[data-wpis="${wpis.id}"] .link--ostrzegawczy`) ??
+      document.querySelector<HTMLElement>('.kol-historia h2'))?.focus();
+  }
+
   function wyczyscHistorie() {
+    setUsuniety(null);
     historiaDomena.wyczysc(kluczHistorii);
     setHistoria([]);
   }
@@ -320,6 +351,17 @@ export default function App() {
         </div>
         )}
 
+      </div>
+
+      {/* Stały pojemnik: czytnik ekranu ogłasza tylko zmiany w obszarze, który już był. */}
+      <div role="status">
+        {usuniety ? (
+          <KomunikatCofnij
+            key={usuniety.wpis.id}
+            onCofnij={cofnijUsuniecie}
+            onKoniec={() => setUsuniety(null)}
+          />
+        ) : null}
       </div>
     </>
   );

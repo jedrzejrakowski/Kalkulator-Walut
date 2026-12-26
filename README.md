@@ -192,7 +192,12 @@ i całość da się usunąć.
 Wiersz niesie komplet danych z dowodu: datę zdarzenia, kwotę, kurs, numer tabeli
 NBP i jej datę oraz wynik. Po tygodniu sama kwota i wynik niczego nie tłumaczą.
 „Kopiuj opis" wstawia do schowka jedną linię gotową do wklejenia w opis dowodu —
-jedną, bo pola opisu w programach księgowych bywają jednowierszowe.
+jedną, bo pola opisu w programach księgowych bywają jednowierszowe. Ten sam
+przycisk jest pod wynikiem, zablokowany, gdy wynik jest nieaktualny. Gdy przeglądarka
+nie pozwoli skopiować, aplikacja o tym mówi.
+
+Po „Usuń” przez 8 sekund widać „Usunięto. Cofnij”. Cofnięcie wstawia wpis na to samo
+miejsce i nie rusza przeliczeń dodanych w międzyczasie.
 
 Na telefonie wiersz nie mieści się nawet w połowie, więc poniżej 760 px tabela
 rozkłada się na kafelki: te same dane, jedno pod drugim.

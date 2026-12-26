@@ -39,7 +39,8 @@ Plik funkcji ma tytuł, jeden akapit i cztery sekcje: `Sub-features`, `How to ge
 - [Zaokrąglenia](zaokraglenia.md) — zgodność co do grosza.
 - [Waluty z trzema miejscami](trzy-miejsca.md) — KWD i sześć innych walut, od pola kwoty po Excel.
 - [Kurs po dniu wolnym](kurs-dnia-wolnego.md) — weekend, święto, tabela B.
-- [Historia](historia.md) — zapis przeliczeń w przeglądarce.
+- [Kopiowanie opisu](kopiowanie.md) — przy wyniku i w historii, z kwotą do ksiąg.
+- [Historia](historia.md) — zapis przeliczeń w przeglądarce, usuwanie i cofanie.
 
 Jeszcze bez przebiegu: zestawienie PDF i Excel poza zapisem kwot w KWD, wykres kursu, ustawienia wyglądu, logowanie
 i konta (serwer z `vps/`).
