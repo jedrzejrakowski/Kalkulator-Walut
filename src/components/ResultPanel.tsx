@@ -1,6 +1,6 @@
-import { poPolsku } from '../domain/dates';
+import { poPolsku, type DataIso } from '../domain/dates';
 import { formatAmount, formatKurs, formatPln } from '../domain/money';
-import type { Przeliczenie } from '../domain/types';
+import type { Kurs, Przeliczenie } from '../domain/types';
 
 /**
  * Kurs krzyżowy podajemy w cyfrach znaczących, nie w miejscach po przecinku.
@@ -11,6 +11,16 @@ import type { Przeliczenie } from '../domain/types';
  * kwoty przez ten kurs odtworzyło wynik, i czyta się w obu przypadkach.
  */
 const formatKrzyzowego = new Intl.NumberFormat('pl-PL', { maximumSignificantDigits: 8 });
+
+/**
+ * Każda waluta ma własne zdanie: przy przeliczeniu przez złotego tabele bywają
+ * z różnych dni i starsza może być tylko jedna z nich.
+ */
+function uwagaOStarszejTabeli(k: Kurs, dataWymagana: DataIso): string {
+  return k.tabela === 'B'
+    ? `Tabela B jest ogłaszana raz w tygodniu, zwykle w środy. Ostatni kurs ${k.kod} do ${poPolsku(dataWymagana)} włącznie pochodzi z ${poPolsku(k.dataTabeli)} i to on obowiązuje.`
+    : `W dniu ${poPolsku(dataWymagana)} NBP nie ogłosił tabeli A, choć był to dzień roboczy. Zastosowano kurs ${k.kod} z ${poPolsku(k.dataTabeli)}.`;
+}
 
 export function ResultPanel({ wynik }: { wynik: Przeliczenie }) {
   const { kurs, kursDocelowy } = wynik;
@@ -94,13 +104,13 @@ export function ResultPanel({ wynik }: { wynik: Przeliczenie }) {
         </tbody>
       </table>
 
-      {wynik.kursStarszyNizWymagany ? (
-        <p className="warning" style={{ marginTop: 14 }}>
-          {kurs.tabela === 'B'
-            ? `Tabela B jest ogłaszana raz w tygodniu, w środy. Najbliższy kurs poprzedzający ${poPolsku(wynik.dataWymagana)} pochodzi z ${poPolsku(kurs.dataTabeli)} i to on obowiązuje.`
-            : `W dniu ${poPolsku(wynik.dataWymagana)} NBP nie ogłosił tabeli — prawdopodobnie było to święto. Zastosowano kurs z ${poPolsku(kurs.dataTabeli)}.`}
-        </p>
-      ) : null}
+      {[kurs, kursDocelowy].map((k) =>
+        k && k.dataTabeli < wynik.dataWymagana ? (
+          <p key={k.kod} className="warning" style={{ marginTop: 14 }}>
+            {uwagaOStarszejTabeli(k, wynik.dataWymagana)}
+          </p>
+        ) : null,
+      )}
 
       <h3 className="subhead">Jak to zaksięgować</h3>
       <ul className="notes">

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { formatAmount, parseAmount } from '../domain/money';
+import { formatAmount, parseAmount, zaDuzoMiejsc } from '../domain/money';
 
 interface NumberFieldProps {
   label: string;
@@ -13,10 +13,12 @@ interface NumberFieldProps {
 export function NumberField({ label, value, onChange, suffix, hint }: NumberFieldProps) {
   const [text, setText] = useState(() => (value === 0 ? '' : formatAmount(value)));
   const [focused, setFocused] = useState(false);
+  const zaDokladna = zaDuzoMiejsc(text);
 
+  // Kwoty odrzuconej nie przepisujemy: użytkownik ma widzieć, co poprawić.
   useEffect(() => {
-    if (!focused) setText(value === 0 ? '' : formatAmount(value));
-  }, [value, focused]);
+    if (!focused && !zaDokladna) setText(value === 0 ? '' : formatAmount(value));
+  }, [value, focused, zaDokladna]);
 
   return (
     <label className="field">
@@ -28,10 +30,8 @@ export function NumberField({ label, value, onChange, suffix, hint }: NumberFiel
           value={text}
           placeholder="0,00"
           onFocus={() => setFocused(true)}
-          onBlur={() => {
-            setFocused(false);
-            setText(value === 0 ? '' : formatAmount(value));
-          }}
+          aria-invalid={zaDokladna || undefined}
+          onBlur={() => setFocused(false)}
           onChange={(event) => {
             setText(event.target.value);
             onChange(parseAmount(event.target.value));
@@ -39,6 +39,12 @@ export function NumberField({ label, value, onChange, suffix, hint }: NumberFiel
         />
         {suffix ? <span>{suffix}</span> : null}
       </span>
+      {zaDokladna ? (
+        <span className="field-blad" role="alert">
+          Kwota ma więcej niż dwa miejsca po przecinku. Popraw ją, na przykład na 1234,56 —
+          kalkulator niczego nie zaokrągla za Ciebie.
+        </span>
+      ) : null}
       {hint ? <span className="field-hint">{hint}</span> : null}
     </label>
   );

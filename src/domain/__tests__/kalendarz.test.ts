@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  DNI_TYGODNIA, miesiacDaty, nazwaMiesiaca, przesunMiesiac, siatkaMiesiaca, wyjasnienie,
+  DNI_TYGODNIA, miesiacDaty, nazwaMiesiaca, podpowiedzKursu, przesunMiesiac, siatkaMiesiaca, wyjasnienie,
 } from '../kalendarz';
 
 describe('nawigacja po miesiącach', () => {
@@ -101,5 +101,29 @@ describe('wyjaśnienie pod siatką', () => {
   it('nazwy dni są w bierniku, żeby wpadły w zdanie „wypada w…”', () => {
     expect(wyjasnienie('2026-09-13').dzien).toBe('niedzielę');
     expect(wyjasnienie('2026-09-09').dzien).toBe('środę');
+  });
+});
+
+describe('święta w kalendarzu', () => {
+  it('oznacza święto w środku tygodnia jako dzień wolny', () => {
+    const wolne = siatkaMiesiaca('2026-11').filter((d) => d.wMiesiacu && d.wolny).map((d) => d.numer);
+    expect(wolne).toEqual([1, 7, 8, 11, 14, 15, 21, 22, 28, 29]);
+  });
+
+  it('podpowiedź podaje dzień kursu i pominięte święta', () => {
+    expect(podpowiedzKursu('2026-11-12')).toBe(
+      'Kurs zostanie pobrany z 10.11.2026 lub z ostatniej wcześniejszej tabeli. Pominięto święto: 11.11.2026.',
+    );
+    expect(podpowiedzKursu('2025-12-29')).toBe(
+      'Kurs zostanie pobrany z 23.12.2025 lub z ostatniej wcześniejszej tabeli. Pominięto święta: 24.12.2025, 25.12.2025, 26.12.2025.',
+    );
+  });
+
+  it('bez świąt w dni robocze podpowiedź się nie zmienia', () => {
+    const zwykla = 'Kurs zostanie pobrany z 06.11.2026 lub z ostatniej wcześniejszej tabeli.';
+    expect(podpowiedzKursu('2026-11-08')).toBe(zwykla);
+    expect(podpowiedzKursu('2026-11-09')).toBe(zwykla);
+    // 1 listopada 2026 to niedziela — weekend i tak byłby pominięty.
+    expect(podpowiedzKursu('2026-11-02')).not.toContain('Pominięto');
   });
 });

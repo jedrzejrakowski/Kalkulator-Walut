@@ -14,7 +14,8 @@ import { ResultPanel } from './components/ResultPanel';
 import { WalutaDocelowa } from './components/WalutaDocelowa';
 import { TitleBar } from './components/TitleBar';
 import { przelicz, ZLOTY } from './domain/convert';
-import { dzisiaj, poPolsku, poprzedniDzienRoboczy } from './domain/dates';
+import { dzisiaj } from './domain/dates';
+import { podpowiedzKursu } from './domain/kalendarz';
 import * as historiaDomena from './domain/historia';
 import { pobierzWaluty } from './domain/nbp';
 import { BladSesji, pobierzJa, type Konto } from './domain/konta';
@@ -234,11 +235,7 @@ export default function App() {
             value={data}
             max={dzisiaj()}
             onChange={setData}
-            hint={
-              data
-                ? `Kurs zostanie pobrany z ${poPolsku(poprzedniDzienRoboczy(data))} lub z ostatniej wcześniejszej tabeli.`
-                : undefined
-            }
+            hint={data ? podpowiedzKursu(data) : undefined}
           />
 
           <button type="button" className="primary" disabled={!gotowe || liczenie} onClick={policz}>

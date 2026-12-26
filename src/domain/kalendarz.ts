@@ -10,7 +10,7 @@
  * zgubić doby przy zmianie czasu.
  */
 import {
-  czyWeekend, dzienTygodnia, poprzedniDzienRoboczy, przesun, type DataIso,
+  czyRoboczy, dzienTygodnia, pominieteSwieta, poPolsku, poprzedniDzienRoboczy, przesun, type DataIso,
 } from './dates';
 
 /** Skróty od poniedziałku, bo tak wygląda polski kalendarz. */
@@ -34,7 +34,7 @@ export interface Dzien {
   numer: number;
   /** Czy dzień należy do pokazywanego miesiąca, czy tylko dopełnia tydzień. */
   wMiesiacu: boolean;
-  /** Sobota albo niedziela — NBP nie ogłasza wtedy tabeli. */
+  /** Weekend albo święto — NBP nie ogłasza wtedy tabeli. */
   wolny: boolean;
   /** Poza dozwolonym zakresem: zdarzenie gospodarcze nie bywa z przyszłości. */
   zablokowany: boolean;
@@ -80,7 +80,7 @@ export function siatkaMiesiaca(miesiac: Miesiac, max?: DataIso): Dzien[] {
       data,
       numer: Number(data.slice(8)),
       wMiesiacu: data.slice(0, 7) === miesiac,
-      wolny: czyWeekend(data),
+      wolny: !czyRoboczy(data),
       zablokowany: max !== undefined && data > max,
     });
   }
@@ -93,15 +93,27 @@ export function siatkaMiesiaca(miesiac: Miesiac, max?: DataIso): Dzien[] {
  * Domena zwraca części, a nie gotowy tekst, bo obie daty mają być na ekranie
  * wytłuszczone — składanie znaczników w łańcuchu znaków szybko robi się
  * nieczytelne i nie da się go przetestować osobno.
- *
- * Świąt tu nie rozstrzygamy: to NBP decyduje, kiedy ogłasza tabelę, a zapas
- * na taki przypadek niesie podpowiedź pod samym polem.
  */
 export function wyjasnienie(data: DataIso): { dzien: string; dzienKursu: DataIso } {
   return {
     dzien: NAZWY_DNI[dzienTygodnia(data)]!,
     dzienKursu: poprzedniDzienRoboczy(data),
   };
+}
+
+/**
+ * Podpowiedź pod polem daty.
+ *
+ * Pominięte święta wymienia z daty, bo dzień kursu sprzed kilku dni bez
+ * wyjaśnienia wygląda na błąd. Dopisek o wcześniejszej tabeli zostaje dla
+ * tygodniowej tabeli B i dni, w których NBP wyjątkowo nie ogłosił tabeli A.
+ */
+export function podpowiedzKursu(data: DataIso): string {
+  const swieta = pominieteSwieta(data).map(poPolsku);
+  const dopisek = swieta.length === 0
+    ? ''
+    : ` Pominięto ${swieta.length === 1 ? 'święto' : 'święta'}: ${swieta.join(', ')}.`;
+  return `Kurs zostanie pobrany z ${poPolsku(poprzedniDzienRoboczy(data))} lub z ostatniej wcześniejszej tabeli.${dopisek}`;
 }
 
 export { poprzedniDzienRoboczy };

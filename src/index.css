@@ -294,6 +294,14 @@ h3 {
   margin-top: 5px;
 }
 
+.field-blad {
+  display: block;
+  font-size: 0.7812rem;
+  font-weight: 500;
+  color: var(--nkup);
+  margin-top: 5px;
+}
+
 /* Komunikat o zaokrągleniu wskaźnika musi być widoczny — zmienia wynik. */
 .field-hint-active {
   color: var(--accent);
