@@ -306,7 +306,7 @@ export function EkranHistorii({ historia, onUsun, onWyczysc, onPowrot }: Props) 
                       </td>
                       <td data-etykieta="Kwota">
                         <span className="historia__wartosc">
-                          {formatAmount(p.kwota)} <strong>{p.kurs.kod}</strong>
+                          {formatAmount(p.kwota, p.kurs.kod)} <strong>{p.kurs.kod}</strong>
                           {cel ? <span className="historia__cel"> → {cel.kod}</span> : null}
                         </span>
                       </td>
@@ -332,7 +332,7 @@ export function EkranHistorii({ historia, onUsun, onWyczysc, onPowrot }: Props) 
                           {cel && p.wynikDocelowy !== null ? (
                             <>
                               <strong>
-                                {formatAmount(p.wynikDocelowy)} {cel.kod}
+                                {formatAmount(p.wynikDocelowy, cel.kod)} {cel.kod}
                               </strong>
                               <span className="historia__zdnia">{formatPln(p.wynikPln)}</span>
                             </>

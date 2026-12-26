@@ -145,12 +145,12 @@ export function opisDoSchowka(p: Przeliczenie): string {
   const { kurs, kursDocelowy } = p;
 
   const rachunek = [
-    `${formatAmount(p.kwota)} ${kurs.kod} po kursie ${formatKurs(kurs.kurs)} zł = ${formatPln(p.wynikPln)}`,
+    `${formatAmount(p.kwota, kurs.kod)} ${kurs.kod} po kursie ${formatKurs(kurs.kurs)} zł = ${formatPln(p.wynikPln)}`,
   ];
   if (kursDocelowy && p.wynikDocelowy !== null) {
     rachunek.push(
       `${formatPln(p.wynikPln)} ÷ ${formatKurs(kursDocelowy.kurs)} zł = ` +
-        `${formatAmount(p.wynikDocelowy)} ${kursDocelowy.kod}`,
+        `${formatAmount(p.wynikDocelowy, kursDocelowy.kod)} ${kursDocelowy.kod}`,
     );
   }
 

@@ -70,5 +70,12 @@
   {"no":"044/B/NBP/2026","effectiveDate":"2026-11-04","mid":0.00015221},
   {"no":"045/B/NBP/2026","effectiveDate":"2026-11-10","mid":0.00015248},
   {"no":"046/B/NBP/2026","effectiveDate":"2026-11-18","mid":0.00015634}
+]},
+{"table":"B","code":"KWD","currency":"dinar kuwejcki","od":"2026-10-15","do":"2026-11-19","rates":[
+  {"no":"042/B/NBP/2026","effectiveDate":"2026-10-21","mid":12.6221},
+  {"no":"043/B/NBP/2026","effectiveDate":"2026-10-28","mid":12.8524},
+  {"no":"044/B/NBP/2026","effectiveDate":"2026-11-04","mid":12.7116},
+  {"no":"045/B/NBP/2026","effectiveDate":"2026-11-10","mid":12.6681},
+  {"no":"046/B/NBP/2026","effectiveDate":"2026-11-18","mid":13.0171}
 ]}
 ]

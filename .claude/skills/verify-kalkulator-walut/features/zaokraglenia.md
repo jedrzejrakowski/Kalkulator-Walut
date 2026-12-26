@@ -7,7 +7,7 @@ na inną walutę złote są zaokrąglane przed dzieleniem, bo ta kwota trafia do
 
 - `polowka` — iloczyn kończący się równo na pół grosza zaokrągla się w górę.
 - `przed-dzieleniem` — waluta docelowa liczona z zaokrąglonych złotych.
-- `za-duzo-miejsc` — kwota z więcej niż dwoma miejscami po przecinku daje komunikat, bez przeliczenia i zaokrąglania.
+- `za-duzo-miejsc` — kwota z więcej niż dwoma miejscami po przecinku daje komunikat, bez przeliczenia i zaokrąglania. Waluty z trzema miejscami opisuje [trzy-miejsca](trzy-miejsca.md).
 
 ## How to get to it (user POV)
 

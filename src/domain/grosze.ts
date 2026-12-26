@@ -52,28 +52,30 @@ const potega = (n: number) => 10n ** BigInt(n);
 /**
  * Grosze z powrotem na złote.
  *
- * Przez zapis dziesiętny, a nie przez dzielenie przez 100: dzielenie to
+ * Przez zapis dziesiętny, a nie przez dzielenie: dzielenie to
  * znowu arytmetyka zmiennoprzecinkowa, która przy dużych liczbach potrafi
  * zgubić ostatnią cyfrę. Odczyt ciągu „123.45" daje zawsze najbliższą liczbę.
  */
-function naZlote(grosze: bigint): number {
+function naZlote(grosze: bigint, miejsca: number): number {
   const ujemna = grosze < 0n;
   const wartosc = ujemna ? -grosze : grosze;
-  const zlote = wartosc / 100n;
-  const reszta = String(wartosc % 100n).padStart(2, '0');
+  const zlote = wartosc / potega(miejsca);
+  const reszta = String(wartosc % potega(miejsca)).padStart(miejsca, '0');
   return Number(`${ujemna ? '-' : ''}${zlote}.${reszta}`);
 }
 
 /**
  * Iloczyn liczników przez iloczyn mianowników, zaokrąglony do groszy.
  *
+ * `miejsca` inne niż dwa są dla walut dzielonych na tysięczne, jak dinar kuwejcki.
+ *
  * Jedna funkcja na wszystkie przypadki, bo w kalkulatorze proporcje bywają
  * wieloczłonowe — odliczenie organizacji to kwota × prewspółczynnik ×
  * proporcja × ½, a limit to kwota × limit ÷ wartość pojazdu. Każdy człon
  * liczony osobno i zaokrąglany po drodze mógłby przesunąć wynik o grosz.
  */
-export function ulamek(liczniki: number[], mianowniki: number[] = []): number {
-  let licznik = 100n; // wynik od razu w groszach
+export function ulamek(liczniki: number[], mianowniki: number[] = [], miejsca = 2): number {
+  let licznik = potega(miejsca); // wynik od razu w groszach
   let mianownik = 1n;
   let skala = 0;
 
@@ -102,14 +104,14 @@ export function ulamek(liczniki: number[], mianowniki: number[] = []): number {
   // a dla ujemnych lustrzanie, żeby korekta dawała kwotę z przeciwnym znakiem.
   const bezwzgledny = licznik < 0n ? -licznik : licznik;
   const q = (bezwzgledny * 2n + mianownik) / (2n * mianownik);
-  return naZlote(licznik < 0n ? -q : q);
+  return naZlote(licznik < 0n ? -q : q, miejsca);
 }
 
 /** a × b, zaokrąglone do groszy. */
 export const iloczyn = (a: number, b: number): number => ulamek([a, b]);
 
-/** a ÷ b, zaokrąglone do groszy. */
-export const iloraz = (a: number, b: number): number => ulamek([a], [b]);
+/** a ÷ b, zaokrąglone do groszy albo do podanej liczby miejsc. */
+export const iloraz = (a: number, b: number, miejsca = 2): number => ulamek([a], [b], miejsca);
 
 /** a × b ÷ c, zaokrąglone do groszy jednym ruchem. */
 export const iloczynPrzezIloraz = (a: number, b: number, c: number): number => ulamek([a, b], [c]);

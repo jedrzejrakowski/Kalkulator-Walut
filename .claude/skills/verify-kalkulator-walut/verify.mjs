@@ -100,7 +100,7 @@ async function uruchom() {
 async function nowaKarta({ adres, przegladarka }, zapis) {
   const kontekst = await przegladarka.newContext({
     locale: 'pl-PL', timezoneId: 'Europe/Warsaw', serviceWorkers: 'block',
-    viewport: { width: 1440, height: 1000 },
+    viewport: { width: 1440, height: 1000 }, permissions: ['clipboard-read', 'clipboard-write'],
   });
   await kontekst.clock.install({ time: new Date(DZIS) });
   await kontekst.route('**/*', async (trasa) => {
@@ -297,6 +297,80 @@ const PRZEBIEGI = {
     t.zawiera('tabela B: ostrzeżenie', await ostrzezenie(s), 'Ostatni kurs VND do 12.11.2026 włącznie pochodzi z 10.11.2026');
   },
 
+  async 'trzy-miejsca'(s, t) {
+    const pole = s.getByLabel('Kwota w walucie obcej');
+    const przycisk = s.getByRole('button', { name: 'Przelicz na złote', exact: true });
+    const komunikat = async () => czysty((await s.locator('.kol-formularz').getByRole('alert').allInnerTexts()).join(' '));
+
+    // 10,005 × 12,6681 = 126,7443405
+    await zrodlo(s, 'kuwej', 'KWD');
+    await policz(s, { kwota: '10,005', data: '2026-11-18' });
+    await t.dowod('kwd-na-zlote');
+    t.rowne('10,005 KWD na złote, do grosza', await duzy(s), '126,74 zł');
+    t.rowne('kwota z trzema miejscami w wyniku', czysty(await wynik(s).locator('.big-result__label').innerText()), 'za 10,005 KWD');
+    t.zawiera('i we wskazówce', czysty(await wynik(s).locator('ul.notes').innerText()), 'jako równowartość 10,005 KWD.');
+
+    await zrodlo(s, 'EUR', 'EUR');
+    await t.dowod('zmiana-kwd-na-eur');
+    t.zawiera('po zmianie na EUR: komunikat', await komunikat(), 'więcej niż dwa miejsca po przecinku');
+    t.rowne('po zmianie na EUR: wpis bez zmian', await pole.inputValue(), '10,005');
+    t.rowne('po zmianie na EUR: nie da się przeliczyć', await przycisk.isDisabled(), true);
+    await zrodlo(s, 'KWD', 'KWD');
+    t.rowne('powrót do KWD: bez komunikatu', await komunikat(), '');
+    t.rowne('powrót do KWD: da się przeliczyć', await przycisk.isEnabled(), true);
+
+    await pole.fill('10,0055');
+    t.zawiera('czwarte miejsce: komunikat', await komunikat(), 'więcej niż trzy miejsca po przecinku');
+    await policz(s, { kwota: '10.005' });
+    t.rowne('10.005 z kropką to 10 005 KWD', await duzy(s), '126 744,34 zł');
+
+    // 440,32 / 12,6681 = 34,7581…
+    await zrodlo(s, 'EUR', 'EUR');
+    await cel(s, 'KWD', 'KWD');
+    await policz(s, { kwota: '100' });
+    await t.dowod('eur-na-kwd');
+    t.rowne('100 EUR na KWD, do trzech miejsc', await duzy(s), '34,758 KWD');
+    t.rowne('złote po drodze do grosza', await wiersz(s, /^Wartość w złotych/), '440,32 zł');
+
+    await s.getByRole('button', { name: /^Historia/ }).click();
+    await t.dowod('historia');
+    const wiersze = s.locator('table.historia tbody tr');
+    t.zawiera('historia: wynik w KWD', czysty(await wiersze.nth(0).innerText()), '34,758 KWD');
+    t.zawiera('historia: kwota w KWD', czysty(await wiersze.nth(2).innerText()), '10,005 KWD');
+    await wiersze.nth(2).getByRole('button', { name: 'Kopiuj opis' }).click();
+    await wiersze.nth(2).getByRole('button', { name: 'Skopiowano' }).waitFor();
+    t.zawiera('skopiowany opis', czysty(await s.evaluate(() => navigator.clipboard.readText())),
+      '10,005 KWD po kursie 12,6681 zł = 126,74 zł;');
+
+    // Wydruk jest w dokumencie, ale na ekranie ukryty, stąd textContent.
+    const druk = async (n) => (await s.locator('.druk__tabela tbody tr').nth(n).locator('td').allTextContents()).map(czysty);
+    t.rowne('wydruk: wiersz', (await druk(0)).slice(2, 4).join(' '), '10,005 KWD');
+    t.rowne('wydruk: suma KWD', (await druk(4)).join(' '), 'KWD 2 10 015,005 126 871,08');
+    const [pobrany] = await Promise.all([s.waitForEvent('download'), s.getByRole('button', { name: 'Excel' }).click()]);
+    await pobrany.saveAs(t.plik('zestawienie.xlsx'));
+    // Archiwum bez kompresji: XML widać wprost. Format każdej komórki sprawdza trzyMiejsca.test.ts.
+    const excel = readFileSync(t.plik('zestawienie.xlsx'), 'utf8');
+    t.rowne('Excel: kwota 10.005 i format z trzema miejscami',
+      /<c r="C7"[^>]*><v>10\.005<\/v>/.test(excel) && excel.includes('formatCode="#,##0.000"'), true);
+  },
+
+  async panel(s, t) {
+    await cel(s, 'USD', 'USD');
+    await policz(s, { kwota: '1234,56', data: '2026-11-18' });
+    t.rowne('wskazówka o różnicach kursowych', czysty(await wynik(s).locator('ul.notes li').last().innerText()),
+      'Różnice kursowe rozliczysz przy zapłacie: przy wymianie waluty według kursu faktycznie zastosowanego przez bank, '
+      + 'w pozostałych przypadkach według kursu średniego NBP z ostatniego dnia roboczego poprzedzającego dzień zapłaty.');
+    // Trzy, dwie i jedna kolumna: każda układa kartę wyniku inaczej.
+    for (const szerokosc of [1920, 1440, 1000, 700]) {
+      await s.setViewportSize({ width: szerokosc, height: 1000 });
+      const lista = await wynik(s).locator('ul.notes').boundingBox();
+      const linia = await wynik(s).locator('details.legal-box').boundingBox();
+      const odstep = Math.round(linia.y - lista.y - lista.height);
+      await t.dowod(`szerokosc-${szerokosc}`);
+      t.rowne(`${szerokosc} px: odstęp nad „Podstawą prawną” (${odstep} px)`, odstep >= 16, true);
+    }
+  },
+
   async historia(s, t) {
     await policz(s, { kwota: '1234,56', data: '2026-11-12' });
     await policz(s, {});
@@ -329,11 +403,12 @@ async function przebieg(srodowisko, nazwa, katalog) {
   let nr = 0;
   const wpisz = (opis, ok, jest, oczekiwane) => {
     zapis.sprawdzenia.push({ opis, ok, jest, oczekiwane });
-    console.log(`  ${ok ? 'OK  ' : 'BŁĄD'} ${opis}: ${jest || '(pusto)'}${ok ? '' : `  — miało być: ${oczekiwane || '(pusto)'}`}`);
+    console.log(`  ${ok ? 'OK  ' : 'BŁĄD'} ${opis}: ${jest === '' ? '(pusto)' : jest}${ok ? '' : `  — miało być: ${oczekiwane || '(pusto)'}`}`);
   };
   const t = {
     rowne: (opis, jest, ma) => wpisz(opis, jest === ma, jest, ma),
     zawiera: (opis, jest, ma) => wpisz(opis, jest.includes(ma), jest, ma),
+    plik: (nazwa) => path.join(dir, nazwa),
     dowod: async (co) => {
       const plik = path.join(dir, `${String((nr += 1)).padStart(2, '0')}-${co}`);
       await strona.screenshot({ path: `${plik}.png`, fullPage: true });

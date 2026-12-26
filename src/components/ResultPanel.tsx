@@ -33,11 +33,11 @@ export function ResultPanel({ wynik }: { wynik: Przeliczenie }) {
       <div className="big-result">
         <span className="big-result__value">
           {przezZlotego
-            ? `${formatAmount(wynik.wynikDocelowy!)} ${kursDocelowy.kod}`
+            ? `${formatAmount(wynik.wynikDocelowy!, kursDocelowy.kod)} ${kursDocelowy.kod}`
             : formatPln(wynik.wynikPln)}
         </span>
         <span className="big-result__label">
-          za {formatAmount(wynik.kwota)} {kurs.kod}
+          za {formatAmount(wynik.kwota, kurs.kod)} {kurs.kod}
         </span>
       </div>
 
@@ -97,7 +97,7 @@ export function ResultPanel({ wynik }: { wynik: Przeliczenie }) {
             <th scope="row">{przezZlotego ? `Kwota w ${kursDocelowy.kod}` : 'Kwota w złotych'}</th>
             <td>
               {przezZlotego
-                ? `${formatAmount(wynik.wynikDocelowy!)} ${kursDocelowy.kod}`
+                ? `${formatAmount(wynik.wynikDocelowy!, kursDocelowy.kod)} ${kursDocelowy.kod}`
                 : formatPln(wynik.wynikPln)}
             </td>
           </tr>
@@ -116,7 +116,7 @@ export function ResultPanel({ wynik }: { wynik: Przeliczenie }) {
       <ul className="notes">
         <li>
           Do księgowania przyjmij <strong>{formatPln(wynik.wynikPln)}</strong> jako równowartość{' '}
-          {formatAmount(wynik.kwota)} {kurs.kod}.
+          {formatAmount(wynik.kwota, kurs.kod)} {kurs.kod}.
         </li>
         <li>
           Na dowodzie opisz kurs: {formatKurs(kurs.kurs)} zł za 1 {kurs.kod}, tabela{' '}
@@ -127,7 +127,7 @@ export function ResultPanel({ wynik }: { wynik: Przeliczenie }) {
             Przeliczenie na {kursDocelowy.kod} prowadzi przez złotego: {formatPln(wynik.wynikPln)}{' '}
             podzielone przez {formatKurs(kursDocelowy.kurs)} zł daje{' '}
             <strong>
-              {formatAmount(wynik.wynikDocelowy!)} {kursDocelowy.kod}
+              {formatAmount(wynik.wynikDocelowy!, kursDocelowy.kod)} {kursDocelowy.kod}
             </strong>
             .{' '}
             {kurs.numerTabeli === kursDocelowy.numerTabeli
@@ -136,8 +136,9 @@ export function ResultPanel({ wynik }: { wynik: Przeliczenie }) {
           </li>
         ) : null}
         <li>
-          Różnice kursowe rozliczysz przy zapłacie, według kursu z dnia poprzedzającego tamto
-          zdarzenie.
+          Różnice kursowe rozliczysz przy zapłacie: przy wymianie waluty według kursu faktycznie
+          zastosowanego przez bank, w pozostałych przypadkach według kursu średniego NBP z ostatniego
+          dnia roboczego poprzedzającego dzień zapłaty.
         </li>
       </ul>
 

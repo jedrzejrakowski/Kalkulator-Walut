@@ -28,6 +28,7 @@ wymaga art. 11a ust. 2 ustawy o PIT, który zakazuje kursów krzyżowych z rynku
 
 Wartość w złotych zaokrąglana jest do groszy przed dalszym przeliczeniem, bo to ona
 trafia do ksiąg. Dzięki temu rachunek pokazany na ekranie odtwarza się krok po kroku.
+Wynik w walucie docelowej ma dwa miejsca po przecinku, a w dinarach i rialu omańskim trzy.
 
 **Zaokrąglenie do groszy liczymy na liczbach całkowitych**, nie zmiennoprzecinkowych
 (`src/domain/grosze.ts`). Liczba 400,055 leży w pamięci komputera jako 400,05499999…,
@@ -95,8 +96,10 @@ każdej waluty — zwykle przez tygodniową tabelę B.
 
 ## Zapis kwoty
 
-Kwota może mieć najwyżej dwa miejsca po przecinku. Dłuższej aplikacja nie zaokrągla ani nie
-przelicza, tylko prosi o poprawienie. Pojedyncza kropka oddziela tysiące, gdy stoi za nią
+Kwota może mieć najwyżej dwa miejsca po przecinku, a w walutach dzielonych na tysięczne — BHD, IQD,
+JOD, KWD, LYD, OMR i TND — trzy. Tyle samo miejsc pokazują wynik, historia, wydruk, Excel i kopiowany
+opis. Dłuższej kwoty aplikacja nie zaokrągla ani nie przelicza, tylko prosi o poprawienie; po zmianie
+waluty sprawdza ją od nowa. Pojedyncza kropka oddziela tysiące, gdy stoi za nią
 dokładnie trzy cyfry, a przed nią od jednej do trzech (`1.234`); w innych miejscach jest dziesiętna.
 
 ## Układ

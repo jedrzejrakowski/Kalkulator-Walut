@@ -1,6 +1,6 @@
 ---
 name: verify-kalkulator-walut
-description: Sprawdza Kalkulator walut NBP w prawdziwej przeglądarce na lokalnym serwerze - przeliczenie, zaokrąglenia do grosza, kurs NBP po weekendzie i święcie, historię. Użyj po każdej zmianie w src/ (zwłaszcza convert, grosze, dates, kalendarz, nbp, money, ResultPanel, fields), przed otwarciem PR i gdy trzeba dowieść, że kalkulator liczy poprawnie.
+description: Sprawdza Kalkulator walut NBP w prawdziwej przeglądarce na lokalnym serwerze - przeliczenie, zaokrąglenia do grosza, waluty z trzema miejscami po przecinku, kurs NBP po weekendzie i święcie, historię, panel wyniku. Użyj po każdej zmianie w src/ (zwłaszcza convert, grosze, dates, kalendarz, nbp, money, ResultPanel, fields), przed otwarciem PR i gdy trzeba dowieść, że kalkulator liczy poprawnie.
 ---
 
 # Weryfikacja Kalkulatora walut
@@ -55,11 +55,13 @@ node .claude/skills/verify-kalkulator-walut/verify.mjs drive zaokraglenia swieto
 | `zaokraglenia` | połówki grosza, zaokrąglenie złotych przed dzieleniem, odrzucenie kwoty z trzema miejscami | [zaokraglenia](features/zaokraglenia.md) |
 | `weekend` | sobota, niedziela, poniedziałek → kurs z piątku | [kurs-dnia-wolnego](features/kurs-dnia-wolnego.md) |
 | `swieto` | 11 listopada, Boże Narodzenie, tabela B po święcie | [kurs-dnia-wolnego](features/kurs-dnia-wolnego.md) |
+| `trzy-miejsca` | KWD: kwota, zmiana waluty, historia, opis, wydruk, Excel | [trzy-miejsca](features/trzy-miejsca.md) |
+| `panel` | wskazówka o różnicach kursowych, odstęp nad „Podstawą prawną” | [przeliczenie](features/przeliczenie.md) |
 | `historia` | zapis, brak dubli, odświeżenie, usunięcie | [historia](features/historia.md) |
 
 Kod wyjścia: 0 — wszystko się zgadza, 1 — błąd, 2 — złe wywołanie.
 
-**Kursy.** Domyślnie pochodzą z `nbp-nagranie.json` — prawdziwych tabel NBP dla EUR, USD i VND.
+**Kursy.** Domyślnie pochodzą z `nbp-nagranie.json` — prawdziwych tabel NBP dla EUR, USD, VND i KWD.
 Pytanie spoza nagrania kończy przebieg błędem, zamiast udawać święto. Z siecią dodaj `--live`:
 kursy przyjdą z `api.nbp.pl`, a oczekiwane kwoty zostają te same, bo tabele archiwalne się
 nie zmieniają. Użyj `--live` po każdej zmianie w `src/domain/nbp.ts`.

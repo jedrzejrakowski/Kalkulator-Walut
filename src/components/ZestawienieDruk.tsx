@@ -40,7 +40,7 @@ export function ZestawienieDruk({ z, poziomo }: { z: Zestawienie; poziomo: boole
             <tr key={w.lp}>
               <td className="druk__lp">{w.lp}</td>
               <td>{poPolsku(w.data)}</td>
-              <td className="druk__liczba">{formatAmount(w.kwota)}</td>
+              <td className="druk__liczba">{formatAmount(w.kwota, w.waluta)}</td>
               <td>{w.waluta}</td>
               <td className="druk__liczba">{formatKurs(w.kurs)}</td>
               <td>{w.numerTabeli}</td>
@@ -69,7 +69,7 @@ export function ZestawienieDruk({ z, poziomo }: { z: Zestawienie; poziomo: boole
               <tr key={s.waluta}>
                 <td>{s.waluta}</td>
                 <td className="druk__liczba">{s.liczba}</td>
-                <td className="druk__liczba">{formatAmount(s.kwota)}</td>
+                <td className="druk__liczba">{formatAmount(s.kwota, s.waluta)}</td>
                 <td className="druk__liczba">{formatAmount(s.wartoscPln)}</td>
               </tr>
             ))}
